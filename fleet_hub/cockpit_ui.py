@@ -2343,7 +2343,7 @@ def render_cockpit_page(
     tile_cards: list[str] = []
     pending_chips: list[str] = []
     activate_hints = {
-        "colab_cu": "colab auth login",
+        "colab_cu": "colab usage",
         "flow_credits": "gflow auth login",
         "paid_gemini_api": "pro gcp-login",
     }

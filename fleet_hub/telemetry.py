@@ -129,7 +129,7 @@ def _probe_colab(db: FleetDB) -> dict[str, Any]:
             "primary": "未获取",
             "primary_en": "Unavailable",
             "detail": "请检查网络或 colab CLI 登录状态（google-colab-cli）",
-            "detail_en": "Check network or `colab auth login` (google-colab-cli)",
+            "detail_en": "Check network or run `colab usage` to sign in (google-colab-cli)",
             "pct": None,
         }
 

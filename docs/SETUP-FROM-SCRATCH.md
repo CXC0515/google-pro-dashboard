@@ -74,7 +74,7 @@ On macOS, Accessibility (`AX`) permissions are evaluated per **launching host ap
 
 ## 6. Wire Google Colab & Google Flow Quotas
 
-- **Colab (`2,000 CU/mo`)**: Install and sign into `google-colab-cli` (`colab auth login`). `ultra` reads live CU balance and alerts immediately if any L4 GPU instance is left billing.
+- **Colab (`200 CU/mo` Pro / `2,000 CU/mo` Ultra)**: Install `google-colab-cli` and run `colab usage` to trigger OAuth login. `pro` reads live CU balance and alerts immediately if any L4 GPU instance is left billing.
 - **Google Flow (`gflow-cli`)**:
   ```bash
   uv tool install gflow-cli --with socksio --with h2

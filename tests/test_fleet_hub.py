@@ -1622,7 +1622,7 @@ class TestProDashboardV1(unittest.TestCase):
                 "badge": "暂未连上 colab usage",
                 "badge_tone": "muted",
                 "primary": "未获取",
-                "detail": "colab auth login",
+                "detail": "colab usage",
                 "pct": None,
             },
             {

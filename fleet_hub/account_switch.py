@@ -64,7 +64,7 @@ def switch_account(
 
     next_steps = [
         "1. 在 Antigravity IDE 中退出旧账号并登录新的 Google 账号",
-        "2. 终端执行 `colab auth login` 绑定新账号的 Colab 200 CU",
+        "2. 终端执行 `colab usage` 触发 OAuth 登录绑定新账号的 Colab 200 CU",
         "3. 终端执行 `pro gcp-login` 并 `pro sync-gcp-credits` 刷新新账号 GCP 赠金",
         "4. 如需监控 Flow 积分，执行 `gflow auth login`",
         "5. 执行 `pro doctor` 与 `pro status` 验证全部探针已切换到新账号",
