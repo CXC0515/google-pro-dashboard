@@ -132,7 +132,7 @@ def parse_gcp_credits_table(
 
 def _resolve_profile_dir() -> tuple[Path, str]:
     """Locate usable Chrome/Playwright Google session profile across macOS/Linux."""
-    dedicated = Path.home() / ".config" / "ultra-maximizer" / "gcp-profile"
+    dedicated = Path.home() / ".config" / "google-pro-dashboard" / "gcp-profile"
     if (dedicated / "Default").exists() or (dedicated / "Cookies").exists():
         return dedicated, "chromium"
 
@@ -194,7 +194,7 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
 
     profile_dir, channel = _resolve_profile_dir()
     if login_mode:
-        profile_dir = Path.home() / ".config" / "ultra-maximizer" / "gcp-profile"
+        profile_dir = Path.home() / ".config" / "google-pro-dashboard" / "gcp-profile"
     profile_dir.mkdir(parents=True, exist_ok=True)
 
     account_id = os.environ.get("GCP_BILLING_ACCOUNT_ID", "").strip()
@@ -234,7 +234,7 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
                     if not login_mode and ("accounts.google.com" in cur_url or "signin" in cur_url):
                         return {
                             "status": "needs_login",
-                            "reason": "Google Cloud Console sign-in required; run `ultra gcp-login` once.",
+                            "reason": "Google Cloud Console sign-in required; run `pro gcp-login` once.",
                         }
 
                     table_data = await page.evaluate(

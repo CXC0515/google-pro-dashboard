@@ -134,7 +134,7 @@ def build_burn_recommendations(
                 "title_en": f"Claude 5.5 Weekly down to {c5_wk_pct:.1f}% (Gemini 4 has {gem_en})",
                 "action": "虽然 Claude 5h 滚动池仍有余量，但周池接近见底；请把主力编码与审查切回 Gemini 4 Neon/Carbon，保住本周剩余 Claude 额度。",
                 "action_en": "Route coding and reviews back to Gemini 4 Neon/Carbon—Claude 5.5's weekly budget is nearly depleted despite 5h headroom.",
-                "command": "ultra status",
+                "command": "pro status",
             }
         )
     elif (
@@ -158,7 +158,7 @@ def build_burn_recommendations(
                 "title_en": f"Claude Opus / Sonnet 5.5 is {c5_5h_pct:.0f}% idle ({reset_en}{c5_wk_note_en}){gem_note_en}",
                 "action": "立即把编码、Review、子代理线程在 Antigravity 切换到 Claude Opus 5.5，零损耗保护 Gemini 周池。",
                 "action_en": "Switch coding, reviews, and threads in Antigravity to Claude 5.5 to protect Gemini Weekly.",
-                "command": "ultra wakeup",
+                "command": "pro wakeup",
             }
         )
     elif gem_has_5h and isinstance(gem_eff_pct, (int, float)) and isinstance(c5_eff_pct, (int, float)) and gem_eff_pct >= 45.0 and c5_eff_pct >= 45.0:
@@ -267,7 +267,7 @@ def build_burn_recommendations(
                         if eg_end
                         else "Click Sync GCP Credits on the card to refresh deductions."
                     ),
-                    "command": "ultra sync-gcp-credits",
+                    "command": "pro sync-gcp-credits",
                 }
             )
     elif paid.get("badge_tone") == "muted":
@@ -276,11 +276,11 @@ def build_burn_recommendations(
                 "severity": "info",
                 "pool": "Google Cloud / Gemini 赠金池",
                 "pool_en": "Google Cloud / Gemini Credits",
-                "title": "Developer Paid API 赠金池尚未同步",
+                "title": "GCP 开发者赠金尚未同步",
                 "title_en": "GCP / Developer Paid API credits not synced yet",
-                "action": "点卡片上的「自动读取 GCP 赠金」自动汇总账单，或点 ⚙️ 手动设置总额（$10/$40/$50/$100）。",
-                "action_en": "Click Auto-Sync GCP Credits on the card or open Calibrate to set your monthly credit grant.",
-                "command": "ultra sync-gcp-credits",
+                "action": "点「同步 GCP 赠金」自动汇总账单，或点「校准设置」填入每月赠金基数。",
+                "action_en": "Click Auto-Sync GCP Credits or open Calibrate to set your monthly credit grant.",
+                "command": "pro sync-gcp-credits",
             }
         )
     elif isinstance(paid_meta.get("remaining_usd"), (int, float)) and float(paid_meta["remaining_usd"]) >= 5.0:
@@ -291,11 +291,11 @@ def build_burn_recommendations(
                 "severity": "urgent" if days_left_inclusive <= 6 else "opportunity",
                 "pool": "Google Cloud / Gemini API 赠金池",
                 "pool_en": "Google Cloud / Gemini Credits",
-                "title": f"Paid API 赠金本月尚余 ${rem_usd:.2f} / ${bud_usd:.0f}（手动基数，建议点自动同步核实）",
-                "title_en": f"Paid API credits: ${rem_usd:.2f} / ${bud_usd:.0f} left (manual baseline)",
-                "action": "点击驾驶舱卡片上的「自动读取 GCP 赠金」可自动算出 VPS 等云消费后的真实可用余额。",
+                "title": f"GCP 赠金尚余 ${rem_usd:.2f} / ${bud_usd:.0f}（手动基数，可同步账单核实）",
+                "title_en": f"GCP credits: ${rem_usd:.2f} / ${bud_usd:.0f} left (manual baseline)",
+                "action": "点击「同步 GCP 赠金」自动核实 VPS 与云消费后的真实可用余额。",
                 "action_en": "Click Auto-Sync GCP Credits to verify real grant balances after VPS & cloud spend.",
-                "command": "ultra sync-gcp-credits",
+                "command": "pro sync-gcp-credits",
             }
         )
     elif paid.get("pool") == "paid_gemini_api" and paid_meta.get("budget_usd", 0) <= 0:
@@ -306,9 +306,9 @@ def build_burn_recommendations(
                 "pool_en": "Google Cloud / Gemini Credits",
                 "title": "Paid API Key 已接入，尚未同步 GCP 赠金总额",
                 "title_en": "Paid API Key configured; GCP credit grants not synced",
-                "action": "点击「自动读取 GCP 赠金」即可自动抓取所有生效赠金明细与剩余美元。",
+                "action": "点击「同步 GCP 赠金」即可自动抓取所有生效赠金明细与剩余美元。",
                 "action_en": "Click Auto-Sync GCP Credits to fetch active grant balances and expiration dates.",
-                "command": "ultra sync-gcp-credits",
+                "command": "pro sync-gcp-credits",
             }
         )
 
@@ -336,8 +336,15 @@ def compute_routing_verdict(
     cards: list[dict[str, Any]],
     lens_stats: dict[str, Any] | None = None,
     now: datetime | None = None,
+    secrets: Any | None = None,
 ) -> dict[str, Any]:
     """Produce a deterministic, zero-token routing verdict for native Antigravity and UI."""
+    from .config import load_secrets
+
+    runtime = secrets if secrets is not None else load_secrets()
+    plan_label = "AI Ultra" if getattr(runtime, "plan_tier", "pro") == "ultra" else "AI Pro"
+    plan_monthly_usd = max(1.0, float(getattr(runtime, "plan_monthly_usd", 19.99) or 19.99))
+
     cur = now or datetime.now()
     last_day = calendar.monthrange(cur.year, cur.month)[1]
     days_left = max(1, last_day - cur.day + 1)
@@ -361,7 +368,7 @@ def compute_routing_verdict(
     wakeup_needed = c5_5h_val is not None and c5_5h_val >= 99.0 and (c5_wk_val is None or c5_wk_val >= 20.0)
 
     expiring_pools: list[str] = []
-    if isinstance(flow_credits, (int, float)) and flow_credits >= 500.0 and days_left <= 7:
+    if isinstance(flow_credits, (int, float)) and flow_credits >= 250.0 and days_left <= 7:
         expiring_pools.append(f"flow_credits ({flow_credits:,.0f} pts, {days_left}d left)")
     if isinstance(eg, dict) and isinstance(eg.get("days_left"), int) and eg["days_left"] <= 21 and float(eg.get("remaining") or 0) >= 1.0:
         expiring_pools.append(f"gcp_grant (${float(eg['remaining']):.2f}, {eg['days_left']}d left)")
@@ -382,15 +389,15 @@ def compute_routing_verdict(
             c5_zh = _fmt_dual_zh(c5_5h_val, c5_wk_val, c5_eff_val)
             gem_en = _fmt_dual_en(gem_5h_val, gem_wk_val, gem_eff_val)
             c5_en = _fmt_dual_en(c5_5h_val, c5_wk_val, c5_eff_val)
-            headline_zh = f"AI Ultra 双池充沛（Gemini {gem_zh} · Claude 5.5 {c5_zh}）"
-            headline_en = f"AI Ultra Dual Pools Ready (Gemini {gem_en} · Claude 5.5 {c5_en})"
-            reason_zh = "两个主池均同时享有每 5 小时与 1 周滚动限额：Antigravity 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
-            reason_en = "Both Gemini 4 and Claude 5.5 have healthy 5h + 7d weekly headroom—run heavy parallel threads in Antigravity."
+            headline_zh = f"{plan_label} 双池充沛（Gemini {gem_zh} / Claude 5.5 {c5_zh}）"
+            headline_en = f"{plan_label} Dual Pools Ready (Gemini {gem_en} / Claude 5.5 {c5_en})"
+            reason_zh = "两个主池均享有 5h 与周滚动限额，可按任务复杂度自由分配 Claude 与 Gemini。"
+            reason_en = "Both Gemini 4 and Claude 5.5 have healthy 5h + 7d weekly headroom."
         else:
-            headline_zh = f"AI Ultra 双 5h 滚动池全开（Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%）"
-            headline_en = f"AI Ultra Dual 5h Rolling Active (Gemini 4 {gem_eff_val:.0f}% · Claude 5.5 {c5_eff_val:.0f}%)"
-            reason_zh = "两个主池均每 5 小时独立刷新：Antigravity 可自由并行使用 Claude Opus 5.5 与 Gemini 4 Neon/Carbon。"
-            reason_en = "Both Gemini 4 and Claude 5.5 refresh every 5 hours independently—run heavy parallel threads in Antigravity."
+            headline_zh = f"{plan_label} 双 5h 滚动池全开（Gemini 4 {gem_eff_val:.0f}% / Claude 5.5 {c5_eff_val:.0f}%）"
+            headline_en = f"{plan_label} Dual 5h Rolling Active (Gemini 4 {gem_eff_val:.0f}% / Claude 5.5 {c5_eff_val:.0f}%)"
+            reason_zh = "两个主池均每 5 小时独立刷新，可自由分配编码与长上下文任务。"
+            reason_en = "Both Gemini 4 and Claude 5.5 refresh every 5 hours independently."
     elif c5_eff_val is not None and c5_eff_val >= 40.0 and (gem_wk_val is None or gem_wk_val < 55.0):
         mode = "5h_harvest"
         coding_model = "antigravity/claude-opus-5-5"
@@ -438,7 +445,7 @@ def compute_routing_verdict(
         reason_en = "Claude 5h rolling window is cooling; use Gemini 4 until the next 5h reset."
 
     d7_usd = float((lens_stats or {}).get("d7_usd") or 0.0)
-    roi_x = round(d7_usd / 249.99, 2) if d7_usd > 0 else 0.0
+    roi_x = round(d7_usd / plan_monthly_usd, 2) if d7_usd > 0 else 0.0
 
     return {
         "mode": mode,

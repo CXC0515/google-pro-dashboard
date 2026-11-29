@@ -713,7 +713,7 @@ def collect_cockpit_snapshot(
                 lens_stats = None
 
     advisor = build_burn_recommendations(cards, lens_stats=lens_stats, secrets=secrets)
-    routing = compute_routing_verdict(cards, lens_stats=lens_stats)
+    routing = compute_routing_verdict(cards, lens_stats=lens_stats, secrets=secrets)
     bridges = collect_bridge_statuses(secrets, force=force)
     capabilities = {
         "wakeup_cli": resolve_tool_bin("antigravity-usage") is not None,

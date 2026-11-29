@@ -1589,6 +1589,79 @@ class TestProDashboardV1(unittest.TestCase):
                 c.shutdown()
                 t.join(timeout=2)
 
+    def test_pro_mode_has_zero_ultra_branding_and_visual_meters(self) -> None:
+        pro_sec = RuntimeSecrets(plan_tier="pro", plan_monthly_usd=19.99, colab_monthly_cu=200.0, flow_monthly_credits=1000.0)
+        pools = [
+            {
+                "pool": "agy_gemini_weekly",
+                "title": "Gemini 4",
+                "badge": "Live",
+                "badge_tone": "live",
+                "primary": "100%",
+                "detail": "ok",
+                "pct": 100.0,
+                "pct_5h": 100.0,
+                "pct_weekly": 90.0,
+                "meta": {"is_rolling_5h": True},
+            },
+            {
+                "pool": "agy_claude_5h",
+                "title": "Claude 5.5",
+                "badge": "Live",
+                "badge_tone": "live",
+                "primary": "100%",
+                "detail": "ok",
+                "pct": 100.0,
+                "pct_5h": 100.0,
+                "pct_weekly": 90.0,
+                "meta": {"is_rolling_5h": True},
+            },
+            {
+                "pool": "colab_cu",
+                "title": "Google Colab L4 GPU 池",
+                "badge": "暂未连上 colab usage",
+                "badge_tone": "muted",
+                "primary": "未获取",
+                "detail": "colab auth login",
+                "pct": None,
+            },
+            {
+                "pool": "storage_drive",
+                "title": "Drive Storage",
+                "badge": "Live",
+                "badge_tone": "live",
+                "primary": "4.8 TB",
+                "detail": "5 TB Pro",
+                "pct": 96.0,
+            },
+        ]
+        verdict = compute_routing_verdict(pools, lens_stats={"d7_usd": 39.98}, secrets=pro_sec)
+        self.assertIn("AI Pro", verdict["headline_zh"])
+        self.assertNotIn("AI Ultra", verdict["headline_zh"])
+        self.assertAlmostEqual(verdict["lens_roi_x"], 2.0, places=2)
+
+        advisor = build_burn_recommendations(pools, lens_stats={"d7_usd": 39.98}, secrets=pro_sec)
+        html_out = render_cockpit_page(
+            runtime=pro_sec,
+            csrf_token="tok",
+            awaiting=[],
+            others=[],
+            pools=pools,
+            advisor=advisor,
+            bridges=[],
+            repos=[],
+            routing=verdict,
+            lens={"d7_usd": 39.98, "d7_calls": 50},
+            capabilities={"wakeup_cli": True, "gcp_sync_cli": True},
+            privacy=False,
+            lang="zh",
+        )
+        for forbidden in ("AI Ultra", "Google AI Ultra", "ultra wakeup", "ultra sync-gcp-credits", "IMYin/google-ultra-maximizer"):
+            self.assertNotIn(forbidden, html_out)
+        self.assertIn("waterline-strip", html_out)
+        self.assertIn("ring-svg", html_out)
+        self.assertIn("pending-strip", html_out)
+
 
 if __name__ == "__main__":
     unittest.main()

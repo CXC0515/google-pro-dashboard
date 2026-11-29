@@ -79,7 +79,7 @@ def probe_antigravity_native() -> dict[str, Any]:
         "tone": "muted",
         "status": "未检测到",
         "status_en": "Not Detected",
-        "detail": "安装并登录 Antigravity 2.0 (Google AI Ultra) 开启原生遥测",
+        "detail": "安装并登录 Antigravity 2.0 开启原生遥测",
         "detail_en": "Install & sign in to Antigravity 2.0 for native telemetry",
         "action_url": "",
         "cli_installed": False,

@@ -10,7 +10,7 @@ from typing import Any
 from . import __version__
 from .config import RuntimeSecrets, redact_path
 
-GITHUB_REPO_URL = "https://github.com/IMYin/google-ultra-maximizer"
+GITHUB_REPO_URL = "https://github.com/CXC0515/google-pro-dashboard"
 
 _LEADING_EMOJI_RE = re.compile(r"^[\s🟢🟡🟠🔵⚪⚡🔄📋⚙️✅🤖📱🔥📊🧩🗂️🔗🕶️🔓🌐✏️🔑⚖️⭐☆★🎉✨]+")
 
@@ -273,6 +273,30 @@ def _concentric_gauge_svg(
         f"{inner_svg}"
         f'<text x="46" y="{center_y}" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700" class="num">{po:.0f}%</text>'
         f"{sub_svg}"
+        "</svg>"
+    )
+
+
+def _ring_meter_svg(pct: float | None, color: str) -> str:
+    """Render a compact 58x58 luminous Liquid Glass SVG ring meter for external compute pools."""
+    r = 23.0
+    c = 2.0 * 3.14159265 * r
+    if pct is None:
+        return (
+            '<svg class="ring-svg" viewBox="0 0 58 58" aria-hidden="true">'
+            f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="var(--track)" stroke-width="5" stroke-dasharray="3.5 3.5"/>'
+            '<text x="29" y="33" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700" class="num">24h</text>'
+            "</svg>"
+        )
+    p = max(0.0, min(100.0, float(pct)))
+    off = c * (1.0 - p / 100.0)
+    return (
+        '<svg class="ring-svg" viewBox="0 0 58 58" aria-hidden="true">'
+        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="var(--track)" stroke-width="5"/>'
+        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="5" '
+        f'stroke-linecap="round" stroke-dasharray="{c:.1f}" stroke-dashoffset="{off:.1f}" '
+        'transform="rotate(-90 29 29)" style="filter:drop-shadow(0 0 5px color-mix(in oklch, currentColor 35%, transparent))"/>'
+        f'<text x="29" y="33" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="700" class="num">{p:.0f}%</text>'
         "</svg>"
     )
 
@@ -779,12 +803,32 @@ _CSS_BLOCK = """
   .model-chip:hover { background: var(--hover); }
   .chip-lbl { color: var(--muted); font-weight: 600; }
 
-  /* 5-Tile Resource Strip */
+  /* Visual-First Waterline Strip + Luminous Ring Tiles + Compact Wheel Pills */
+  .waterline-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+  }
+  .wl-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 150px;
+    min-width: 140px;
+  }
+  .wl-lbl { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+  .wl-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--track); overflow: hidden; min-width: 56px; }
+  .wl-bar > div { height: 100%; border-radius: 999px; transition: width .35s ease; }
+  .wl-pct { font-size: 12px; font-weight: 700; color: var(--ink); width: 38px; text-align: right; }
+
   .vb-tiles {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 14px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }
   .vb-tile {
     position: relative;
@@ -793,7 +837,7 @@ _CSS_BLOCK = """
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     border-radius: 20px;
     box-shadow: var(--shadow);
-    padding: 16px 17px;
+    padding: 15px 16px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -804,20 +848,52 @@ _CSS_BLOCK = """
   .vb-tile:hover { transform: translateY(-2px); background: var(--hover); }
   .vb-tile > div { min-width: 0; }
   .vb-tile.tone-warn { box-shadow: 0 0 0 1px var(--danger), var(--shadow); }
+  .tile-viz-row { display: flex; align-items: center; gap: 13px; min-width: 0; }
+  .ring-svg { width: 58px; height: 58px; flex-shrink: 0; }
   .tile-top {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
-  .tile-title { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
-  .tile-metric { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
-  .bar { height: 5px; background: var(--track); border-radius: 999px; overflow: hidden; margin-bottom: 7px; }
-  .bar > div { height: 100%; border-radius: 999px; transition: width .35s ease; }
-  .tile-detail { font-size: 11.5px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+  .tile-title { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile-metric { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 2px; line-height: 1.2; }
+  .tile-detail { font-size: 12px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
   .tile-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .pending-strip {
+    margin-bottom: 14px;
+  }
+  .pending-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+  .pending-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .roi-meter { display: flex; align-items: center; gap: 8px; }
+  .roi-bar { width: 72px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .roi-bar > div { height: 100%; border-radius: 999px; background: var(--ok); }
+
+  .wheel-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wheel-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    min-width: 0;
+  }
+  .wheel-pill-name { font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Bottom 2-Column Split */
   .vb-bottom {
@@ -2157,11 +2233,18 @@ def render_cockpit_page(
         gauges_html = f'<div style="font-size:12.5px;color:var(--muted);">{html.escape(t["runtime_fallback"])}</div>'
 
     # Routing Verdict Plate
+    plan_cost = max(1.0, float(runtime.plan_monthly_usd or 19.99))
     roi_html = ""
     if isinstance(lens, dict) and float(lens.get("d7_usd") or 0) > 0:
         d7 = float(lens["d7_usd"])
-        roi = d7 / 249.99
-        roi_html = f'<span class="roi-stat num" title="Agy-Lens 7d API-equivalent value">7d ROI ${d7:,.0f} ({roi:.2f}×)</span>'
+        roi = d7 / plan_cost
+        roi_pct = min(100.0, roi * 100.0)
+        roi_html = (
+            f'<div class="roi-meter" title="Agy-Lens 7d API-equivalent value">'
+            f'<div class="roi-bar"><div style="width:{roi_pct:.0f}%"></div></div>'
+            f'<span class="roi-stat num">${d7:,.0f} ({roi:.2f}×)</span>'
+            f"</div>"
+        )
 
     if isinstance(routing, dict) and routing:
         mode = str(routing.get("mode") or "balanced")
@@ -2223,25 +2306,62 @@ def render_cockpit_page(
         </section>
         """
 
-    # Middle 5-Tile Resource Strip + optional GCP grants table
+    # Global Waterline Strip (compact cross-pool visual overview)
+    wl_items: list[str] = []
+    short_names = {
+        "agy_gemini_weekly": "Gemini",
+        "agy_claude_5h": "Claude 5h",
+        "colab_cu": "Colab GPU",
+        "paid_gemini_api": "GCP Credits",
+        "flow_credits": "Flow",
+        "storage_drive": "Storage",
+    }
+    for p in pools:
+        pid = str(p.get("pool") or "")
+        pct = p.get("pct")
+        if pct is None:
+            continue
+        pv = max(0.0, min(100.0, float(pct)))
+        clr = _bar_color(pid, pv)
+        lbl = short_names.get(pid, _pick_lang(p, "title", is_en)[:12])
+        wl_items.append(
+            f'<div class="wl-item">'
+            f'<span class="wl-lbl">{html.escape(lbl)}</span>'
+            f'<div class="wl-bar"><div style="width:{pv:.1f}%;background:{clr}"></div></div>'
+            f'<span class="wl-pct num">{pv:.0f}%</span>'
+            f"</div>"
+        )
+    waterline_html = (
+        f'<section class="vb-card waterline-strip" aria-label="Waterline Overview">{"".join(wl_items)}</section>'
+        if wl_items
+        else ""
+    )
+
+    # Active Visual Ring Tiles vs Collapsed Pending Pools
     paid_local_used = 0.0
     grants_accordion_html = ""
     tile_cards: list[str] = []
+    pending_chips: list[str] = []
+    activate_hints = {
+        "colab_cu": "colab auth login",
+        "flow_credits": "gflow auth login",
+        "paid_gemini_api": "pro gcp-login",
+    }
     for p in ext_pools:
         pool_id = str(p.get("pool") or "")
         pct = p.get("pct")
-        bar_html = ""
-        if pct is not None:
-            p_val = max(0.0, min(100.0, float(pct)))
-            color = _bar_color(pool_id, p_val)
-            bar_html = f'<div class="bar"><div style="width:{p_val:.1f}%;background:{color}"></div></div>'
-
         tone = html.escape(str(p.get("badge_tone", "muted")))
         p_title = _pick_lang(p, "title", is_en)
         p_badge = _clean_badge(_pick_lang(p, "badge", is_en))
         p_primary = _pick_lang(p, "primary", is_en)
         p_detail = _pick_lang(p, "detail", is_en)
-        tile_warn_cls = " tone-warn" if tone == "warn" else ""
+
+        is_pending = (
+            pool_id in ("colab_cu", "flow_credits", "paid_gemini_api")
+            and pct is None
+            and tone in ("muted", "local")
+            and any(k in p_badge or k in p_primary for k in ("暂未", "未获取", "待登录", "未配置", "offline", "Login Needed", "Not configured", "Unavailable"))
+        )
 
         tile_actions = ""
         if pool_id == "paid_gemini_api":
@@ -2277,22 +2397,53 @@ def render_cockpit_page(
                 f"</div>"
             )
 
+        if is_pending:
+            hint_cmd = activate_hints.get(pool_id, "pro doctor")
+            pending_chips.append(
+                f'<div class="pending-chip" title="{html.escape(p_detail)}">'
+                f'<strong>{html.escape(short_names.get(pool_id, p_title))}</strong>'
+                f'<code>{html.escape(hint_cmd)}</code>'
+                f'<button type="button" class="btn xs ghost" onclick="copyText(this, {html.escape(json.dumps(hint_cmd))})">{ICONS["copy"]}</button>'
+                f"{tile_actions if pool_id == 'paid_gemini_api' else ''}"
+                f"</div>"
+            )
+            continue
+
+        color = _bar_color(pool_id, float(pct)) if pct is not None else "var(--info)"
+        ring_svg = _ring_meter_svg(pct, color)
+        short_detail = p_detail.replace(" · ", " / ")
+        if len(short_detail) > 48:
+            short_detail = short_detail[:46] + "…"
+        tile_warn_cls = " tone-warn" if tone == "warn" else ""
+
         tile_cards.append(
             f"""
-            <article class="vb-tile{tile_warn_cls}">
-              <div>
-                <div class="tile-top">
-                  <h3 class="tile-title">{html.escape(p_title)}</h3>
-                  <span class="source-badge {tone}">{html.escape(p_badge)}</span>
+            <article class="vb-tile{tile_warn_cls}" title="{html.escape(p_detail)}">
+              <div class="tile-top">
+                <h3 class="tile-title">{html.escape(p_title)}</h3>
+                <span class="source-badge {tone}">{html.escape(p_badge[:18])}</span>
+              </div>
+              <div class="tile-viz-row">
+                {ring_svg}
+                <div style="min-width:0;flex:1;">
+                  <div class="tile-metric num">{html.escape(p_primary)}</div>
+                  <div class="tile-detail">{html.escape(short_detail)}</div>
                 </div>
-                <div class="tile-metric num">{html.escape(p_primary)}</div>
-                {bar_html}
-                <div class="tile-detail">{html.escape(p_detail)}</div>
               </div>
               {tile_actions}
             </article>
             """
         )
+
+    pending_label = "待接入算力池（点击展开 1 行激活命令）" if not is_en else "Optional Pools (click to connect)"
+    pending_strip_html = (
+        f'<details class="mwg-acc pending-strip">'
+        f'<summary><span class="sum-left">{html.escape(pending_label)}</span><span class="count-pill">{len(pending_chips)}</span></summary>'
+        f'<div class="acc-body"><div class="pending-chips">{"".join(pending_chips)}</div></div>'
+        f"</details>"
+        if pending_chips
+        else ""
+    )
 
     # Actionable Burn Advisor Rail (exclude redundant ROI card in UI)
     actionable_advisor = [
@@ -2306,13 +2457,13 @@ def render_cockpit_page(
         sev_badge = "warn" if sev == "urgent" else ("stale" if sev == "opportunity" else "local")
         cmd_hint = str(item.get("command") or "")
         run_btn = ""
-        if cmd_hint == "ultra wakeup" and wakeup_ready:
+        if cmd_hint in ("pro wakeup", "ultra wakeup") and wakeup_ready:
             run_btn = (
                 f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">'
                 f"{state_inputs}"
                 f'<button type="submit" class="btn xs primary">{ICONS["bolt"]} {html.escape(t["run_now"])}</button></form>'
             )
-        elif cmd_hint == "ultra sync-gcp-credits" and gcp_sync_ready:
+        elif cmd_hint in ("pro sync-gcp-credits", "ultra sync-gcp-credits") and gcp_sync_ready:
             run_btn = (
                 f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
                 f"{state_inputs}"
@@ -2337,7 +2488,6 @@ def render_cockpit_page(
               <div style="min-width:0;flex:1;">
                 <span class="source-badge {sev_badge}">{html.escape(_pick_lang(item, 'pool', is_en))}</span>
                 <div class="adv-title">{html.escape(_pick_lang(item, 'title', is_en))}</div>
-                <div class="adv-action">{html.escape(_pick_lang(item, 'action', is_en))}</div>
                 {cmd_html}
               </div>
             </div>
@@ -2349,7 +2499,7 @@ def render_cockpit_page(
         else f'<div style="font-size:12.5px;color:var(--muted);">{html.escape(t["advisor_empty"])}</div>'
     )
 
-    # Native Antigravity Stack (Right Plate)
+    # Compact 4-Wheel Status Pills (Right Plate)
     stack_order = {"antigravity": 0, "agy_lens": 1, "agent_desktop": 2, "apprise": 3}
     ordered_bridges = sorted(bridges, key=lambda b: stack_order.get(str(b.get("id") or ""), 99))
     stack_rows: list[str] = []
@@ -2360,11 +2510,8 @@ def render_cockpit_page(
         b_detail = _pick_lang(b, "detail", is_en)
         stack_rows.append(
             f"""
-            <div class="stack-row">
-              <div style="min-width:0;flex:1;">
-                <div class="stack-name">{html.escape(b_name)}</div>
-                <div class="stack-detail">{html.escape(b_detail)}</div>
-              </div>
+            <div class="wheel-pill" title="{html.escape(b_detail)}">
+              <span class="wheel-pill-name">{html.escape(b_name)}</span>
               <span class="source-badge {tone}">{html.escape(b_status)}</span>
             </div>
             """
@@ -2555,9 +2702,13 @@ def render_cockpit_page(
     {verdict_plate_html}
   </div>
 
+  {waterline_html}
+
   <section class="vb-tiles" aria-label="{html.escape(t['sec_pools'])}">
     {''.join(tile_cards)}
   </section>
+
+  {pending_strip_html}
 
   <div class="vb-bottom">
     <section class="vb-card">
@@ -2572,7 +2723,7 @@ def render_cockpit_page(
       <div class="plate-head">
         <h2 class="plate-title">{html.escape(t['sec_wheels'])} <span class="count-pill">{len(ordered_bridges)}</span></h2>
       </div>
-      <div class="stack-list">{''.join(stack_rows)}</div>
+      <div class="wheel-pills">{''.join(stack_rows)}</div>
     </section>
   </div>
 
@@ -2654,15 +2805,15 @@ def render_cockpit_page(
   <div class="presets">
     <span>{html.escape(t['preset_label'])}</span>
     <button type="button" class="btn xs" onclick="setBudgetPreset(10)">Pro ($10)</button>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(50)">Ultra ($50)</button>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(100)">Ultra 20x ($100)</button>
+    <button type="button" class="btn xs" onclick="setBudgetPreset(30)">3月累积 ($30)</button>
+    <button type="button" class="btn xs" onclick="setBudgetPreset(100)">高档 ($100)</button>
   </div>
   <form method="POST" action="/api/settings">
     {state_inputs}
     <div class="form-grid">
       <div class="field">
         <label>{html.escape(t['lbl_budget'])}</label>
-        <input id="inp_budget" type="number" step="0.01" min="0" name="PAID_API_MONTHLY_USD" value="{html.escape(budget_val)}" placeholder="50" />
+        <input id="inp_budget" type="number" step="0.01" min="0" name="PAID_API_MONTHLY_USD" value="{html.escape(budget_val)}" placeholder="10" />
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_ext_used'])}</label>
