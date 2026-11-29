@@ -1,12 +1,33 @@
 #!/usr/bin/env python3
-"""Google AI Ultra Maximizer (Fleet-Hub) CLI."""
+"""Google AI Pro Dashboard (Fleet-Hub v3.0 Pro Edition) CLI."""
 
 from __future__ import annotations
 
-import argparse
-import json
+import os
+import shutil
 import sys
 from pathlib import Path
+
+if sys.version_info < (3, 11):
+    for _cand in (
+        "python3.13",
+        "python3.12",
+        "python3.11",
+        str(Path.home() / ".local" / "bin" / "python3.13"),
+        str(Path.home() / ".local" / "bin" / "python3.12"),
+        str(Path.home() / ".local" / "bin" / "python3.11"),
+        "/opt/homebrew/bin/python3.13",
+        "/opt/homebrew/bin/python3.12",
+        "/opt/homebrew/bin/python3.11",
+        "/opt/homebrew/bin/python3",
+    ):
+        _resolved = shutil.which(_cand) if "/" not in _cand else (_cand if os.access(_cand, os.X_OK) else None)
+        if _resolved and Path(_resolved).resolve() != Path(sys.executable).resolve():
+            os.execv(_resolved, [_resolved, *sys.argv])
+    raise SystemExit(f"Python >= 3.11 required, found {sys.version.split()[0]}. Install python3.12 or uv.")
+
+import argparse
+import json
 
 HUB_ROOT = Path(__file__).resolve().parent.parent
 if str(HUB_ROOT) not in sys.path:

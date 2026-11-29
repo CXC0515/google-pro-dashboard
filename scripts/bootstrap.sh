@@ -90,13 +90,32 @@ if [ -z "${WORKSPACE_ROOT}" ]; then
 fi
 
 echo "==> Checking prerequisites (Python >= 3.11, git)..."
-command -v python3 >/dev/null 2>&1 || { echo "Error: python3 (>= 3.11) is required." >&2; exit 1; }
-python3 - <<'PY'
-import sys
-if sys.version_info < (3, 11):
-    raise SystemExit(f"Python >= 3.11 required, found {sys.version}")
-print(f"    Python {sys.version.split()[0]} OK")
-PY
+PYTHON_BIN=""
+for cand in \
+  python3.13 \
+  python3.12 \
+  python3.11 \
+  "${HOME}/.local/bin/python3.13" \
+  "${HOME}/.local/bin/python3.12" \
+  "${HOME}/.local/bin/python3.11" \
+  /opt/homebrew/bin/python3.13 \
+  /opt/homebrew/bin/python3.12 \
+  /opt/homebrew/bin/python3.11 \
+  /opt/homebrew/bin/python3 \
+  python3
+do
+  if command -v "${cand}" >/dev/null 2>&1; then
+    if "${cand}" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+      PYTHON_BIN="$(command -v "${cand}")"
+      break
+    fi
+  fi
+done
+if [ -z "${PYTHON_BIN}" ]; then
+  echo "Error: Python >= 3.11 is required (found $(python3 --version 2>/dev/null || echo none))." >&2
+  exit 1
+fi
+echo "    Python $("${PYTHON_BIN}" -c 'import sys; print(sys.version.split()[0])') OK (${PYTHON_BIN})"
 command -v git >/dev/null 2>&1 || { echo "Error: git is required." >&2; exit 1; }
 
 echo "==> Linking CLI binaries (pro, fleet, ultra) into ${BIN_DIR}..."
