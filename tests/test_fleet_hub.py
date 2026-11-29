@@ -1553,6 +1553,42 @@ class TestProDashboardV1(unittest.TestCase):
             mock_save.assert_called_once_with({"PLAN_TIER": "pro"})
             self.assertFalse(secrets_file.exists())
 
+    def test_liquid_glass_static_assets_and_html_hooks(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="pro-lg-") as td:
+            root = Path(td)
+            db = FleetDB(root / "test.sqlite")
+            ai_hub = root / "AI-Projects"
+            ai_hub.mkdir()
+            c = CockpitServer(db, ai_hub, port=0)
+            port = c.server.server_address[1]
+            t = threading.Thread(target=c.serve_forever, daemon=True)
+            t.start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/lg/liquid-glass.js", timeout=5) as r_js:
+                    self.assertEqual(r_js.status, 200)
+                    self.assertIn("javascript", r_js.headers.get("Content-Type", ""))
+                    self.assertIn("mountGlass", r_js.read().decode("utf-8"))
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/lg/liquid-glass.css", timeout=5) as r_css:
+                    self.assertEqual(r_css.status, 200)
+                    self.assertIn("text/css", r_css.headers.get("Content-Type", ""))
+
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/lg/../config.py", timeout=5)
+                self.assertEqual(ctx.exception.code, 404)
+
+                fake_snap = {"pools": [], "advisor": [], "bridges": [], "lens": None}
+                with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap):
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r_home:
+                        html_txt = r_home.read().decode("utf-8")
+                self.assertIn("/assets/lg/liquid-glass.css", html_txt)
+                self.assertIn("mountGlass", html_txt)
+                self.assertIn("mountSegmented", html_txt)
+                self.assertIn("mountPressMotion", html_txt)
+            finally:
+                c.shutdown()
+                t.join(timeout=2)
+
 
 if __name__ == "__main__":
     unittest.main()

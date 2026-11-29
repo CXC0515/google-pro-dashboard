@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+LG_STATIC_DIR = Path(__file__).resolve().parent / "static" / "lg"
+_SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css)$")
 
 from .approval_md import render_approval_center
 from .bridges import GITHUB_REPO_URL, check_github_starred, run_wakeup_trigger, star_github_repo
@@ -184,6 +188,23 @@ class CockpitServer:
                         info["starred"] = True
                     info["maturity"] = maturity
                     self._send_json(200, info)
+                    return
+
+                if parsed.path.startswith("/assets/lg/"):
+                    fname = parsed.path[len("/assets/lg/") :]
+                    if _SAFE_ASSET_RE.match(fname):
+                        target = (LG_STATIC_DIR / fname).resolve()
+                        if target.parent == LG_STATIC_DIR.resolve() and target.is_file():
+                            raw = target.read_bytes()
+                            ctype = "text/css; charset=utf-8" if fname.endswith(".css") else "application/javascript; charset=utf-8"
+                            self.send_response(200)
+                            self.send_header("Content-Type", ctype)
+                            self.send_header("Content-Length", str(len(raw)))
+                            self.send_header("Cache-Control", "public, max-age=3600")
+                            self.end_headers()
+                            self.wfile.write(raw)
+                            return
+                    self._send_json(404, {"error": "asset_not_found"})
                     return
 
                 if parsed.path == "/":

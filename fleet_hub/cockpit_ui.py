@@ -488,7 +488,7 @@ _CSS_BLOCK = """
   :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-ico-moon,
   :root[data-theme="dark"] .theme-ico-moon { display: none; }
 
-  /* Floating Liquid Glass Pill Topbar */
+  /* Floating Liquid Glass Pill Topbar (enhanced by native liquid-glass runtime) */
   .topbar {
     position: sticky;
     top: 12px;
@@ -502,7 +502,7 @@ _CSS_BLOCK = """
     -webkit-backdrop-filter: blur(28px) saturate(190%);
     box-shadow: var(--shadow);
   }
-  .topbar::before {
+  .topbar:not(.lg-surface)::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -513,6 +513,24 @@ _CSS_BLOCK = """
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
+  }
+  .topbar.lg-surface {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lg-press-wrap { display: inline-flex; align-items: center; }
+  .lg-lang-seg {
+    width: 96px;
+    height: 32px;
+    align-items: center;
+  }
+  .lg-lang-seg [data-value] {
+    min-height: 24px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 0 8px;
+    color: var(--ink);
   }
   .topbar-inner {
     max-width: 1320px;
@@ -1215,6 +1233,7 @@ function toggleTheme() {
     } catch (e) {}
     _applyScheme(target);
   }
+  window.dispatchEvent(new CustomEvent('fleet-theme-change', { detail: { theme: target } }));
 }
 window.addEventListener('storage', (ev) => {
   if (ev.key === 'color-scheme') _applyScheme(ev.newValue);
@@ -2493,13 +2512,14 @@ def render_cockpit_page(
 }})();
 </script>
 <title>{html.escape(t['page_title'])}</title>
+<link rel="stylesheet" href="/assets/lg/liquid-glass.css">
 <style>
 {_CSS_BLOCK}
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="topbar-inner">
+<header id="lgTopbar" class="topbar">
+  <div class="lg-content topbar-inner">
     <div class="brand">
       <div class="brand-mark">{ICONS['bolt']}</div>
       <h1>{html.escape(t['page_title'])}</h1>
@@ -2508,12 +2528,15 @@ def render_cockpit_page(
     <div class="toolbar">
       <form method="POST" action="/api/refresh-telemetry" data-async="1" style="margin:0">
         {state_inputs}
-        <button id="btnRefresh" class="btn" type="submit">{ICONS['refresh']} <span>{html.escape(t['btn_refresh'])}</span></button>
+        <span class="lg-press-wrap"><button id="btnRefresh" class="btn" type="submit">{ICONS['refresh']} <span>{html.escape(t['btn_refresh'])}</span></button></span>
       </form>
-      <button class="btn" type="button" onclick="openSettingsModal()">{ICONS['sliders']} <span>{html.escape(t['btn_settings'])}</span></button>
+      <span class="lg-press-wrap"><button class="btn" type="button" onclick="openSettingsModal()">{ICONS['sliders']} <span>{html.escape(t['btn_settings'])}</span></button></span>
       <a class="btn ghost" href="/?privacy={next_privacy}&lang={use_lang}">{privacy_icon} <span>{html.escape(privacy_label)}</span></a>
-      <a class="btn ghost" href="/?privacy={priv_val}&lang={other_lang}">{ICONS['globe']} <span>{lang_label}</span></a>
-      <button class="btn ghost" type="button" id="themeBtn" onclick="toggleTheme()" title="{html.escape(t['btn_theme_title'])}" aria-label="{html.escape(t['btn_theme_title'])}">{ICONS['sun']}{ICONS['moon']}</button>
+      <div id="lgLangSeg" class="lg-lang-seg" role="group" aria-label="Language" data-current="{use_lang}" data-privacy="{priv_val}">
+        <button type="button" data-value="zh" aria-pressed="{'true' if use_lang == 'zh' else 'false'}">中</button>
+        <button type="button" data-value="en" aria-pressed="{'true' if use_lang == 'en' else 'false'}">EN</button>
+      </div>
+      <span class="lg-press-wrap"><button class="btn ghost" type="button" id="themeBtn" onclick="toggleTheme()" title="{html.escape(t['btn_theme_title'])}" aria-label="{html.escape(t['btn_theme_title'])}">{ICONS['sun']}{ICONS['moon']}</button></span>
     </div>
   </div>
 </header>
@@ -2694,6 +2717,66 @@ def render_cockpit_page(
 
 <script>
 {js_block}
+</script>
+<script type="module">
+import {{ mountGlass }} from '/assets/lg/liquid-glass.js';
+import {{ mountSegmented }} from '/assets/lg/segmented.js';
+import {{ mountPressMotion }} from '/assets/lg/press-motion.js';
+
+function resolveTheme() {{
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark' || attr === 'light') return attr;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}}
+
+const initTheme = resolveTheme();
+const topbarEl = document.getElementById('lgTopbar');
+const topbarGlass = topbarEl ? mountGlass(topbarEl, {{
+  preset: 'toolbar',
+  theme: initTheme,
+  lightAngle: 225,
+  reflection: 0.8,
+  radius: 20,
+  edgeWidth: 12,
+  displacement: 7,
+  blur: 1.5,
+}}) : null;
+
+const langEl = document.getElementById('lgLangSeg');
+const langSeg = langEl ? mountSegmented(langEl, {{
+  value: langEl.dataset.current || 'zh',
+  trackRim: true,
+  stretch: 0.098,
+  bulge: 0.238,
+  liftPx: 1.4,
+  glass: {{ theme: initTheme, lightAngle: 225, reflection: 0.8, dispersion: 1.35 }},
+  onChange(val) {{
+    const priv = langEl.dataset.privacy || '0';
+    setTimeout(() => {{
+      window.location.href = `/?privacy=${{encodeURIComponent(priv)}}&lang=${{encodeURIComponent(val)}}`;
+    }}, 170);
+  }},
+}}) : null;
+
+const pressHandles = Array.from(document.querySelectorAll('.lg-press-wrap')).map((el) =>
+  mountPressMotion(el, {{ travelPx: 2.5 }})
+);
+
+function syncGlassTheme(nextTheme) {{
+  const theme = nextTheme === 'dark' || nextTheme === 'light' ? nextTheme : resolveTheme();
+  if (topbarGlass) topbarGlass.update({{ theme }});
+  if (langSeg) langSeg.updateGlass({{ theme }});
+}}
+
+window.addEventListener('fleet-theme-change', (ev) => syncGlassTheme(ev.detail && ev.detail.theme));
+if (window.matchMedia) {{
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncGlassTheme());
+}}
+window.addEventListener('beforeunload', () => {{
+  if (topbarGlass) topbarGlass.destroy();
+  if (langSeg) langSeg.destroy();
+  pressHandles.forEach((p) => p.destroy());
+}});
 </script>
 </body>
 </html>"""
