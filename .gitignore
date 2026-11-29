@@ -6,8 +6,13 @@ state/
 logs/
 ai-projects-fallback/
 .env
+.env.local
 secrets.env
 *.secrets.env
+rules.local.json
+*.local.json
+*.local.yaml
+gflow_cookies.json
 .DS_Store
 *.egg-info/
 dist/

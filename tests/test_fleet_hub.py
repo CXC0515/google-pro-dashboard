@@ -422,7 +422,7 @@ class TestFleetHub(unittest.TestCase):
                     # Blank password input must not overwrite stored key
                     self.assertNotIn("GEMINI_PAID_API_KEY", p_save.call_args[0][0])
 
-                    for lang_q, marker in [("en", "Ultra Burn Advisor"), ("zh", "算力榨干参谋")]:
+                    for lang_q, marker in [("en", "Pro Burn Advisor"), ("zh", "算力调度参谋")]:
                         conn.request("GET", f"/?lang={lang_q}&privacy=1")
                         r_lang = conn.getresponse()
                         html_txt = r_lang.read().decode("utf-8")
@@ -778,7 +778,7 @@ class TestFleetHub(unittest.TestCase):
             ok_fb, _msg_fb, data_fb = star_github_repo(sec)
             self.assertFalse(ok_fb)
             self.assertEqual(data_fb["via"], "browser")
-            self.assertEqual(data_fb["fallback_url"], "https://github.com/IMYin/google-ultra-maximizer")
+            self.assertEqual(data_fb["fallback_url"], "https://github.com/CXC0515/google-pro-dashboard")
 
         bad_check = check_github_starred(sec, repository="IMYin/../evil", force=True)
         self.assertFalse(bad_check["ok"])
@@ -1430,6 +1430,128 @@ class TestFleetHub(unittest.TestCase):
             finally:
                 c.shutdown()
                 t.join(timeout=2)
+
+
+class TestProDashboardV1(unittest.TestCase):
+    def test_plan_tier_presets_pro_and_ultra(self) -> None:
+        from fleet_hub.config import load_secrets
+
+        with tempfile.TemporaryDirectory(prefix="pro-tier-") as td:
+            env_path = Path(td) / "secrets.env"
+            env_path.write_text("PLAN_TIER=pro\n", encoding="utf-8")
+            pro_sec = load_secrets(env_path)
+            self.assertEqual(pro_sec.plan_tier, "pro")
+            self.assertAlmostEqual(pro_sec.plan_monthly_usd, 19.99)
+            self.assertAlmostEqual(pro_sec.colab_monthly_cu, 200.0)
+            self.assertAlmostEqual(pro_sec.flow_monthly_credits, 1000.0)
+            self.assertAlmostEqual(pro_sec.paid_api_monthly_usd, 10.0)
+
+            env_path.write_text("PLAN_TIER=ultra\n", encoding="utf-8")
+            ultra_sec = load_secrets(env_path)
+            self.assertEqual(ultra_sec.plan_tier, "ultra")
+            self.assertAlmostEqual(ultra_sec.plan_monthly_usd, 249.99)
+            self.assertAlmostEqual(ultra_sec.colab_monthly_cu, 2000.0)
+            self.assertAlmostEqual(ultra_sec.flow_monthly_credits, 25000.0)
+            self.assertAlmostEqual(ultra_sec.paid_api_monthly_usd, 100.0)
+
+    def test_burn_advisor_pro_roi_and_thresholds(self) -> None:
+        pro_sec = RuntimeSecrets(
+            plan_tier="pro",
+            plan_monthly_usd=19.99,
+            colab_monthly_cu=200.0,
+            flow_monthly_credits=1000.0,
+            paid_api_monthly_usd=10.0,
+        )
+        cards = [
+            {"pool": "colab_cu", "meta": {"balance": 40.0}},
+            {"pool": "flow_credits", "meta": {"credits": 300.0}},
+        ]
+        advice = build_burn_recommendations(
+            cards,
+            lens_stats={"d7_usd": 39.98, "d7_calls": 120},
+            now=datetime(2026, 11, 28, 10, 0, 0),
+            secrets=pro_sec,
+        )
+        pools = {a["pool"]: a for a in advice}
+        self.assertIn("Google Colab L4 GPU 池", pools)
+        self.assertIn("pro colab-run", pools["Google Colab L4 GPU 池"]["command"])
+        self.assertIn("Google Flow 月清零池", pools)
+        self.assertEqual(pools["Google Flow 月清零池"]["severity"], "urgent")
+        self.assertIn("Agy-Lens 算力回本统计", pools)
+        self.assertIn("2.00×", pools["Agy-Lens 算力回本统计"]["title"])
+
+    def test_triage_custom_rules_decoupling(self) -> None:
+        from fleet_hub.triage import rule_based_triage
+
+        with tempfile.TemporaryDirectory(prefix="pro-rules-") as td:
+            rules_file = Path(td) / "rules.local.json"
+            rules_file.write_text(
+                json.dumps({"red_zone_keywords": ["my_secret_prod_trigger"]}),
+                encoding="utf-8",
+            )
+            res = rule_based_triage(
+                "demo",
+                "触发测试",
+                "包含 my_secret_prod_trigger 的任务",
+                "",
+                rules_path=str(rules_file),
+            )
+            self.assertEqual(res["zone"], "RED")
+            self.assertIn("my_secret_prod_trigger", res["red_zone_hits"])
+
+    def test_colab_runner_finally_stops_even_on_failure(self) -> None:
+        from fleet_hub.colab_runner import run_colab_job
+
+        with tempfile.TemporaryDirectory(prefix="pro-colab-") as td:
+            root = Path(td)
+            script = root / "job.py"
+            script.write_text("print('hi')\n", encoding="utf-8")
+            ledger = root / "colab_cu_ledger.csv"
+
+            calls: list[list[str]] = []
+
+            def fake_run(cmd, **kwargs):
+                calls.append(list(cmd))
+                if "usage" in cmd:
+                    return mock.Mock(returncode=0, stdout="balance: 180.50\n", stderr="")
+                if "run" in cmd:
+                    return mock.Mock(returncode=1, stdout="", stderr="simulated job crash")
+                if "stop" in cmd:
+                    return mock.Mock(returncode=0, stdout="stopped ok", stderr="")
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with (
+                mock.patch("fleet_hub.colab_runner.resolve_tool_bin", return_value=Path("/usr/local/bin/colab")),
+                mock.patch("fleet_hub.colab_runner.subprocess.run", side_effect=fake_run),
+            ):
+                res = run_colab_job(str(script), gpu="L4", session_name="test-sess", ledger_path=ledger)
+
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["exit_code"], 1)
+            self.assertTrue(res["stopped"])
+            self.assertTrue(any("stop" in c for c in calls))
+            self.assertTrue(ledger.exists())
+            self.assertIn("test-sess", ledger.read_text(encoding="utf-8"))
+
+    def test_switch_account_clears_meta_and_updates_tier(self) -> None:
+        from fleet_hub.account_switch import switch_account
+
+        with tempfile.TemporaryDirectory(prefix="pro-switch-") as td:
+            root = Path(td)
+            db = FleetDB(root / "test.sqlite")
+            db.set_meta("telemetry_colab_json", '{"balance": 150}')
+            db.set_meta("telemetry_gflow_json", '{"credits": 800}')
+            secrets_file = root / "secrets.env"
+
+            with mock.patch("fleet_hub.account_switch.save_settings_patch") as mock_save:
+                res = switch_account(db, wipe_cookies=False, plan_tier="pro", dry_run=False)
+
+            self.assertTrue(res["ok"])
+            self.assertIn("telemetry_colab_json", res["cleared_meta_keys"])
+            self.assertEqual(db.get_meta("telemetry_colab_json", ""), "")
+            self.assertEqual(res["plan_tier_updated"], "pro")
+            mock_save.assert_called_once_with({"PLAN_TIER": "pro"})
+            self.assertFalse(secrets_file.exists())
 
 
 if __name__ == "__main__":

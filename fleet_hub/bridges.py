@@ -21,7 +21,7 @@ _BRIDGE_TS = 0.0
 _BRIDGE_DATA: list[dict[str, Any]] | None = None
 BRIDGE_TTL_SEC = 120.0
 
-GITHUB_REPO = "IMYin/google-ultra-maximizer"
+GITHUB_REPO = "CXC0515/google-pro-dashboard"
 GITHUB_REPO_URL = f"https://github.com/{GITHUB_REPO}"
 _STAR_LOCK = threading.Lock()
 _STAR_TS = 0.0

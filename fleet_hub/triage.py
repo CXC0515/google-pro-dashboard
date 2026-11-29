@@ -13,24 +13,65 @@ from typing import Any
 from .config import RuntimeSecrets
 from .db import FleetDB
 
-RED_ZONE_KEYWORDS = (
+DEFAULT_RED_ZONE_KEYWORDS = (
     "pg_dump",
     "drop table",
     "terraform apply",
     "gh workflow run",
-    "app store 正式提审",
+    "git push --force",
+    "production deploy",
     "正式发布",
-    "公众号群发",
-    "quantx 实盘",
 )
 
-COLAB_KEYWORDS = ("f5-tts", "voice-clone", "whisper", "sdxl", "prender", "colab", "gpu", "批量渲染")
-FLOW_KEYWORDS = ("veo", "genie", "gflow", "短剧", "nano banana")
+DEFAULT_COLAB_KEYWORDS = ("whisper", "ocr", "sdxl", "cuda", "colab", "gpu", "批量渲染", "微调")
+DEFAULT_FLOW_KEYWORDS = ("veo", "genie", "gflow", "imagen", "宣传片", "海报")
 
 
-def detect_red_zone_warnings(raw_markdown: str) -> list[str]:
+def load_custom_rules(rules_path: str = "") -> dict[str, tuple[str, ...]]:
+    """Load optional local keyword overrides from rules.local.json without hardcoding private workflows."""
+    from pathlib import Path
+
+    candidates = [Path(rules_path).expanduser()] if rules_path else [
+        Path.home() / ".config" / "google-pro-dashboard" / "rules.local.json",
+    ]
+    data: dict[str, Any] = {}
+    for p in candidates:
+        if p.exists() and p.is_file():
+            try:
+                loaded = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    data = loaded
+                    break
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    def _merge(defaults: tuple[str, ...], key: str) -> tuple[str, ...]:
+        extra = data.get(key)
+        if isinstance(extra, list):
+            merged = list(defaults)
+            for item in extra:
+                s = str(item).strip().lower()
+                if s and s not in merged:
+                    merged.append(s)
+            return tuple(merged)
+        return defaults
+
+    return {
+        "red_zone": _merge(DEFAULT_RED_ZONE_KEYWORDS, "red_zone_keywords"),
+        "colab": _merge(DEFAULT_COLAB_KEYWORDS, "colab_keywords"),
+        "flow": _merge(DEFAULT_FLOW_KEYWORDS, "flow_keywords"),
+    }
+
+
+RED_ZONE_KEYWORDS = DEFAULT_RED_ZONE_KEYWORDS
+COLAB_KEYWORDS = DEFAULT_COLAB_KEYWORDS
+FLOW_KEYWORDS = DEFAULT_FLOW_KEYWORDS
+
+
+def detect_red_zone_warnings(raw_markdown: str, rules_path: str = "") -> list[str]:
     lowered = raw_markdown.lower()
-    return [kw for kw in RED_ZONE_KEYWORDS if kw in lowered]
+    keywords = load_custom_rules(rules_path)["red_zone"]
+    return [kw for kw in keywords if kw in lowered]
 
 
 def extract_context_guardrails(context_md: str) -> list[str]:
@@ -44,17 +85,24 @@ def extract_context_guardrails(context_md: str) -> list[str]:
     return lines[:8]
 
 
-def rule_based_triage(project: str, title: str, raw_markdown: str, context_md: str) -> dict[str, Any]:
+def rule_based_triage(
+    project: str,
+    title: str,
+    raw_markdown: str,
+    context_md: str,
+    rules_path: str = "",
+) -> dict[str, Any]:
     """Deterministic zero-token classifier and brief compiler."""
+    rules = load_custom_rules(rules_path)
     lowered = f"{title}\n{raw_markdown}".lower()
-    if any(k in lowered for k in COLAB_KEYWORDS):
+    if any(k in lowered for k in rules["colab"]):
         pool = "colab_cu"
-    elif any(k in lowered for k in FLOW_KEYWORDS):
+    elif any(k in lowered for k in rules["flow"]):
         pool = "flow_credits"
     else:
         pool = "agy_core"
 
-    red_hits = detect_red_zone_warnings(raw_markdown)
+    red_hits = detect_red_zone_warnings(raw_markdown, rules_path=rules_path)
     zone = "RED" if red_hits else "YELLOW"
     guardrails = extract_context_guardrails(context_md)
 
@@ -159,13 +207,17 @@ def check_monthly_harvesters(db: FleetDB, secrets: RuntimeSecrets) -> list[str]:
             db.add_event("harvester", "FLOW_QUOTA_HARVEST_DUE", msg)
             alerts.append(msg)
 
-    if day >= 24 and secrets.paid_api_enabled and secrets.paid_api_monthly_usd > 0:
+    if day >= 24 and secrets.paid_api_monthly_usd > 0:
         api = ledger.get("paid_gemini_api", {})
         total_used = float(api.get("used_units", 0)) + float(secrets.paid_api_external_used_usd)
         remaining = max(0.0, float(secrets.paid_api_monthly_usd) - total_used)
-        if remaining > 5 and api.get("last_harvester_run") != f"{month}-24":
+        min_alert = max(2.0, float(secrets.paid_api_monthly_usd) * 0.4)
+        if remaining >= min_alert and api.get("last_harvester_run") != f"{month}-24":
             db.mark_harvester_run("paid_gemini_api", f"{month}-24", month)
-            msg = f"每月24日 API 赠金收割哨兵：记录尚余约 ${remaining:.2f}，建议跑 Batch API 批量生产下月小游戏关卡与 SEO 词条。"
+            msg = (
+                f"每月24日 GCP 赠金盘点：记录尚余约 ${remaining:.2f}（Pro 赠金可跨月累积最长 12 个月），"
+                "建议优先留给轻量 VPS、Cloud Storage 或高价值 API 任务，并核对最早到期批次。"
+            )
             db.add_event("harvester", "API_QUOTA_HARVEST_DUE", msg)
             alerts.append(msg)
 

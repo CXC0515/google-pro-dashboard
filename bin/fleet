@@ -12,8 +12,10 @@ HUB_ROOT = Path(__file__).resolve().parent.parent
 if str(HUB_ROOT) not in sys.path:
     sys.path.insert(0, str(HUB_ROOT))
 
+from fleet_hub.account_switch import switch_account
 from fleet_hub.approval_md import render_approval_center
 from fleet_hub.bridges import collect_bridge_statuses, run_wakeup_trigger
+from fleet_hub.colab_runner import run_colab_job
 from fleet_hub.config import detect_ai_hub, load_secrets
 from fleet_hub.daemon import register_delivery, run_daemon, scan_once
 from fleet_hub.db import FleetDB
@@ -227,8 +229,36 @@ def cmd_update(_args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_colab_run(args: argparse.Namespace) -> int:
+    res = run_colab_job(
+        script_path=args.script,
+        gpu=args.gpu,
+        session_name=args.session,
+        download_remote=args.download_remote,
+        download_local=args.download_local,
+        extra_args=tuple(args.script_args or ()),
+        dry_run=bool(args.dry_run),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_switch_account(args: argparse.Namespace) -> int:
+    res = switch_account(
+        FleetDB(),
+        wipe_cookies=not bool(args.keep_cookies),
+        plan_tier=args.plan or "",
+        dry_run=bool(args.dry_run),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res.get("ok") else 1
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="ultra", description="Google AI Ultra Maximizer (Fleet-Hub v3.0)")
+    prog_name = Path(sys.argv[0]).name if sys.argv else "pro"
+    if prog_name not in ("pro", "fleet", "ultra"):
+        prog_name = "pro"
+    parser = argparse.ArgumentParser(prog=prog_name, description="Google AI Pro Dashboard (Fleet-Hub v3.0 Pro Edition)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scan = sub.add_parser("scan", help="Scan AI-Projects once")
@@ -304,6 +334,22 @@ def main() -> int:
 
     p_upd = sub.add_parser("update", help="Fast-forward local repository from GitHub and restart background service")
     p_upd.set_defaults(func=cmd_update)
+
+    p_cr = sub.add_parser("colab-run", help="Run a Colab GPU job with mandatory auto-stop and CU ledger")
+    p_cr.add_argument("script", help="Local Python script to execute on Colab")
+    p_cr.add_argument("--gpu", default="L4", help="GPU accelerator (default: L4)")
+    p_cr.add_argument("--session", default="", help="Optional custom session name")
+    p_cr.add_argument("--download-remote", default="", help="Optional remote path to pull back before stopping")
+    p_cr.add_argument("--download-local", default=".", help="Local destination for downloaded artifacts")
+    p_cr.add_argument("--dry-run", action="store_true", help="Print planned commands without launching GPU")
+    p_cr.add_argument("script_args", nargs="*", help="Extra arguments forwarded to colab run")
+    p_cr.set_defaults(func=cmd_colab_run)
+
+    p_sw = sub.add_parser("switch-account", help="Clear cached account telemetry/cookies for switching Google accounts")
+    p_sw.add_argument("--plan", choices=["pro", "ultra"], default="", help="Optionally switch PLAN_TIER in secrets.env")
+    p_sw.add_argument("--keep-cookies", action="store_true", help="Keep cached headless Flow cookies")
+    p_sw.add_argument("--dry-run", action="store_true", help="Preview what would be cleared without modifying state")
+    p_sw.set_defaults(func=cmd_switch_account)
 
     args = parser.parse_args()
     return args.func(args)

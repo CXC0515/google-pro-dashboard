@@ -3,25 +3,26 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "google-ultra-maximizer"
+name = "google-pro-dashboard"
 version = "3.0.0"
-description = "Zero-reinvented-wheels control plane and live 7-pool telemetry cockpit to maximize 100% of a Google AI Ultra subscription."
+description = "Google AI Pro (and Ultra) control plane and live 7-pool telemetry cockpit, adapted from IMYin/google-ultra-maximizer."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/IMYin/google-ultra-maximizer"
-Repository = "https://github.com/IMYin/google-ultra-maximizer"
-Issues = "https://github.com/IMYin/google-ultra-maximizer/issues"
+Homepage = "https://github.com/CXC0515/google-pro-dashboard"
+Repository = "https://github.com/CXC0515/google-pro-dashboard"
+Issues = "https://github.com/CXC0515/google-pro-dashboard/issues"
 
 [project.optional-dependencies]
 notify = ["apprise>=1.9.0"]
 
 [project.scripts]
-ultra = "fleet_hub.cli_entry:main"
+pro = "fleet_hub.cli_entry:main"
 fleet = "fleet_hub.cli_entry:main"
+ultra = "fleet_hub.cli_entry:main"
 
 [tool.setuptools.packages.find]
 include = ["fleet_hub*"]

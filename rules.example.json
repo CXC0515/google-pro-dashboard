@@ -1,0 +1,24 @@
+{
+  "red_zone_keywords": [
+    "pg_dump",
+    "drop table",
+    "terraform apply",
+    "gh workflow run",
+    "git push --force",
+    "production deploy"
+  ],
+  "colab_keywords": [
+    "whisper",
+    "ocr",
+    "sdxl",
+    "cuda",
+    "colab",
+    "gpu"
+  ],
+  "flow_keywords": [
+    "veo",
+    "genie",
+    "gflow",
+    "imagen"
+  ]
+}

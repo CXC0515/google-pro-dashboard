@@ -40,11 +40,32 @@ def _discover_secrets_path() -> Path:
     env_path = os.environ.get("FLEET_SECRETS_PATH", "").strip()
     if env_path:
         return Path(env_path).expanduser()
-    primary = Path.home() / ".config" / "ultra-maximizer" / "secrets.env"
+    pro_primary = Path.home() / ".config" / "google-pro-dashboard" / "secrets.env"
+    ultra_legacy = Path.home() / ".config" / "ultra-maximizer" / "secrets.env"
     legacy = Path.home() / ".config" / "fleet-hub" / "secrets.env"
-    if primary.exists():
-        return primary
-    return legacy
+    if pro_primary.exists():
+        return pro_primary
+    if ultra_legacy.exists():
+        return ultra_legacy
+    if legacy.exists():
+        return legacy
+    return pro_primary
+
+
+PLAN_PRESETS: dict[str, dict[str, float]] = {
+    "pro": {
+        "plan_monthly_usd": 19.99,
+        "flow_monthly_credits": 1000.0,
+        "colab_monthly_cu": 200.0,
+        "paid_api_monthly_usd": 10.0,
+    },
+    "ultra": {
+        "plan_monthly_usd": 249.99,
+        "flow_monthly_credits": 25000.0,
+        "colab_monthly_cu": 2000.0,
+        "paid_api_monthly_usd": 100.0,
+    },
+}
 
 
 HUB_ROOT = _discover_hub_root()
@@ -131,10 +152,13 @@ class RuntimeSecrets:
     fleet_auto_proxy_port: int = 1082
     fleet_privacy_mode: bool = False
     ui_lang: str = "zh"
-    flow_monthly_credits: float = 25000.0
-    colab_monthly_cu: float = 2000.0
+    plan_tier: str = "pro"
+    plan_monthly_usd: float = 19.99
+    flow_monthly_credits: float = 1000.0
+    colab_monthly_cu: float = 200.0
     paid_api_monthly_usd: float = 0.0
     paid_api_external_used_usd: float = 0.0
+    rules_path: str = ""
 
     @property
     def telegram_enabled(self) -> bool:
@@ -196,6 +220,10 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
             return default
         return val in ("1", "true", "yes", "on")
 
+    plan_tier_raw = _get("PLAN_TIER", "pro").lower()
+    plan_tier = plan_tier_raw if plan_tier_raw in PLAN_PRESETS else "pro"
+    preset = PLAN_PRESETS[plan_tier]
+
     return RuntimeSecrets(
         telegram_bot_token=_get("TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=_get("TELEGRAM_CHAT_ID"),
@@ -210,10 +238,13 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         fleet_auto_proxy_port=_int("FLEET_AUTO_PROXY_PORT", 1082),
         fleet_privacy_mode=_bool("FLEET_PRIVACY_MODE", False),
         ui_lang=(_get("FLEET_LANG", "zh").lower() if _get("FLEET_LANG", "zh").lower() in ("zh", "en") else "zh"),
-        flow_monthly_credits=_float("FLOW_MONTHLY_CREDITS", 25000.0),
-        colab_monthly_cu=_float("COLAB_MONTHLY_CU", 2000.0),
-        paid_api_monthly_usd=_float("PAID_API_MONTHLY_USD", 0.0),
+        plan_tier=plan_tier,
+        plan_monthly_usd=_float("PLAN_MONTHLY_USD", preset["plan_monthly_usd"]),
+        flow_monthly_credits=_float("FLOW_MONTHLY_CREDITS", preset["flow_monthly_credits"]),
+        colab_monthly_cu=_float("COLAB_MONTHLY_CU", preset["colab_monthly_cu"]),
+        paid_api_monthly_usd=_float("PAID_API_MONTHLY_USD", preset["paid_api_monthly_usd"]),
         paid_api_external_used_usd=_float("PAID_API_EXTERNAL_USED_USD", 0.0),
+        rules_path=_get("FLEET_RULES_PATH"),
     )
 
 

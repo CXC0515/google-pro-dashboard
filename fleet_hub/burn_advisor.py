@@ -94,8 +94,17 @@ def build_burn_recommendations(
     cards: list[dict[str, Any]],
     lens_stats: dict[str, Any] | None = None,
     now: datetime | None = None,
+    secrets: Any | None = None,
 ) -> list[dict[str, str]]:
     """Analyze live pool balances and emit concrete scheduling advice."""
+    from .config import load_secrets
+
+    runtime = secrets if secrets is not None else load_secrets()
+    plan_label = "AI Ultra" if getattr(runtime, "plan_tier", "pro") == "ultra" else "AI Pro"
+    plan_monthly_usd = max(1.0, float(getattr(runtime, "plan_monthly_usd", 19.99) or 19.99))
+    flow_cap = max(1.0, float(getattr(runtime, "flow_monthly_credits", 1000.0) or 1000.0))
+    colab_cap = max(1.0, float(getattr(runtime, "colab_monthly_cu", 200.0) or 200.0))
+
     cur = now or datetime.now()
     last_day = calendar.monthrange(cur.year, cur.month)[1]
     days_left_inclusive = max(1, last_day - cur.day + 1)
@@ -166,23 +175,25 @@ def build_burn_recommendations(
         advice.append(
             {
                 "severity": "opportunity",
-                "pool": "AI Ultra 双 5h + 周池",
-                "pool_en": "AI Ultra Dual 5h + Weekly",
+                "pool": f"{plan_label} 双 5h + 周池",
+                "pool_en": f"{plan_label} Dual 5h + Weekly",
                 "title": title_zh,
                 "title_en": title_en,
-                "action": "已解锁最高档双 5h + 1周滚动双池：在 Antigravity IDE / Swarm 中可并行跑 Gemini 4 Neon/Carbon 与 Claude Opus 5.5，兼顾每 5 小时刷新与每周上限。",
-                "action_en": "Both Gemini 4 and Claude 5.5 track 5h + 7d weekly rolling limits independently—run heavy parallel threads in Antigravity.",
-                "command": "ultra wakeup",
+                "action": "双 5h + 1周滚动池余量充沛：在 Antigravity IDE / Swarm 中可按任务复杂度分配 Gemini 4 与 Claude 5.5，兼顾每 5 小时刷新与每周上限。",
+                "action_en": "Both Gemini 4 and Claude 5.5 track 5h + 7d weekly rolling limits independently—balance heavy threads in Antigravity.",
+                "command": "pro wakeup",
             }
         )
 
     flow = by_pool.get("flow_credits") or {}
     flow_meta = flow.get("meta") or {}
     flow_credits = flow_meta.get("credits")
-    if isinstance(flow_credits, (int, float)) and flow_credits >= 100.0:
+    flow_min_notify = max(50.0, flow_cap * 0.10)
+    flow_urgent_min = max(200.0, flow_cap * 0.25)
+    if isinstance(flow_credits, (int, float)) and flow_credits >= flow_min_notify:
         per_day = flow_credits / days_left_inclusive
         clips_per_day = per_day / 27.0  # ~27 credits per 9s 720p omni-1.2-flash clip
-        sev = "urgent" if days_left_inclusive <= 6 and flow_credits >= 2000 else "opportunity"
+        sev = "urgent" if days_left_inclusive <= 6 and flow_credits >= flow_urgent_min else "opportunity"
         advice.append(
             {
                 "severity": sev,
@@ -190,15 +201,16 @@ def build_burn_recommendations(
                 "pool_en": "Google Flow Monthly Expiring",
                 "title": f"Flow 还剩 {flow_credits:,.0f} 积分（月底仅剩 {days_left_inclusive} 天，需日均烧 {per_day:,.0f} 点 ≈ {clips_per_day:.0f} 条 9s 720p 短片）",
                 "title_en": f"Flow has {flow_credits:,.0f} credits ({days_left_inclusive}d left · target {per_day:,.0f}/day ≈ {clips_per_day:.0f} 9s clips)",
-                "action": "月底过期不结转，建议批量投喂 `gflow video t2v / i2v`（2026-11 冲刺素材库或短剧母带）。",
-                "action_en": "Credits expire at month-end with zero rollover; queue `gflow video t2v / i2v` batches.",
+                "action": "月底过期不结转，可用于产品原型配图、宣传短片或视觉素材生成。",
+                "action_en": "Credits expire at month-end with zero rollover; use for product visuals or short clip batches.",
                 "command": "gflow video t2v \"...\" --model omni-1.2-flash --duration 9 --aspect 9:16",
             }
         )
 
     colab = by_pool.get("colab_cu") or {}
     colab_bal = (colab.get("meta") or {}).get("balance")
-    if isinstance(colab_bal, (int, float)) and colab_bal >= 100.0:
+    colab_min_notify = max(20.0, colab_cap * 0.15)
+    if isinstance(colab_bal, (int, float)) and colab_bal >= colab_min_notify:
         cu_per_day = colab_bal / days_left_inclusive
         l4_hours = colab_bal / 1.94
         advice.append(
@@ -208,9 +220,9 @@ def build_burn_recommendations(
                 "pool_en": "Google Colab L4 GPU Pool",
                 "title": f"Colab 尚余 {colab_bal:.1f} CU（约合 {l4_hours:.0f} 小时 L4 算力，月末日均可用 {cu_per_day:.1f} CU）",
                 "title_en": f"Colab has {colab_bal:.1f} CU (~{l4_hours:.0f}h L4 GPU · {cu_per_day:.1f} CU/day available)",
-                "action": "重算力全数卸载云端：`colab run --gpu L4` 跑 F5-TTS 语音克隆、faster-whisper 对齐、SDXL 铜版画与多进程帧渲染。",
-                "action_en": "Offload TTS, Whisper, and batch frame rendering to cloud L4 GPUs via `colab run --gpu L4`.",
-                "command": "colab run --gpu L4 <script.py>",
+                "action": "重算力卸载云端并强制防空转停机：用 `pro colab-run --gpu L4 <script.py>` 跑 Whisper、OCR、模型推理或批量渲染。",
+                "action_en": "Offload heavy GPU jobs with auto-stop protection via `pro colab-run --gpu L4 <script.py>`.",
+                "command": "pro colab-run --gpu L4 <script.py>",
             }
         )
 
@@ -302,15 +314,15 @@ def build_burn_recommendations(
 
     if isinstance(lens_stats, dict) and float(lens_stats.get("d7_usd") or 0.0) > 0:
         d7_usd = float(lens_stats["d7_usd"])
-        roi = d7_usd / 249.99
+        roi = d7_usd / plan_monthly_usd
         advice.append(
             {
                 "kind": "roi",
                 "severity": "info",
                 "pool": "Agy-Lens 算力回本统计",
                 "pool_en": "Agy-Lens 7d ROI",
-                "title": f"近 7 天本地实测等效 API 消耗 ${d7_usd:.2f}（{int(lens_stats.get('d7_calls') or 0):,} 次调用，7 天即回本 Ultra 月费的 {roi:.2f}×）",
-                "title_en": f"7d API-equivalent value: ${d7_usd:.2f} ({int(lens_stats.get('d7_calls') or 0):,} calls · {roi:.2f}× of $249.99/mo Ultra)",
+                "title": f"近 7 天本地实测等效 API 消耗 ${d7_usd:.2f}（{int(lens_stats.get('d7_calls') or 0):,} 次调用，7 天即回本 {plan_label} 月费 ${plan_monthly_usd:g} 的 {roi:.2f}×）",
+                "title_en": f"7d API-equivalent value: ${d7_usd:.2f} ({int(lens_stats.get('d7_calls') or 0):,} calls · {roi:.2f}× of ${plan_monthly_usd:g}/mo {plan_label})",
                 "action": "终端执行 `agy-lens` 或在 Antigravity 右侧边栏打开 Agy Lens 查看各模型细粒度 tok/s 与上下文占比。",
                 "action_en": "Run `agy-lens` or open the Agy Lens sidebar for per-model tok/s and context breakdown.",
                 "command": "agy-lens",

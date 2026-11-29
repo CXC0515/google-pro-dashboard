@@ -595,7 +595,7 @@ def _probe_flow_genie(db: FleetDB, privacy: bool = False) -> dict[str, Any]:
             badge = f"🟡 会话快照 ({fetched_short})"
             badge_en = f"🟡 Snapshot ({fetched_short})"
             badge_tone = "stale"
-        denom = secrets.flow_monthly_credits if credits > 10500.0 else min(secrets.flow_monthly_credits, 10000.0)
+        denom = max(float(secrets.flow_monthly_credits or 1000.0), credits, 1.0)
         return {
             "pool": "flow_credits",
             "title": "Google Flow + Project Genie",
@@ -712,7 +712,7 @@ def collect_cockpit_snapshot(
             except json.JSONDecodeError:
                 lens_stats = None
 
-    advisor = build_burn_recommendations(cards, lens_stats=lens_stats)
+    advisor = build_burn_recommendations(cards, lens_stats=lens_stats, secrets=secrets)
     routing = compute_routing_verdict(cards, lens_stats=lens_stats)
     bridges = collect_bridge_statuses(secrets, force=force)
     capabilities = {
@@ -720,6 +720,8 @@ def collect_cockpit_snapshot(
         "gcp_sync_cli": _playwright_python() is not None and GCP_CREDITS_PROBE.exists(),
     }
     return {
+        "plan_tier": secrets.plan_tier,
+        "plan_monthly_usd": secrets.plan_monthly_usd,
         "pools": cards,
         "advisor": advisor,
         "routing": routing,
