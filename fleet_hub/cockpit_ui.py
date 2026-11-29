@@ -279,67 +279,91 @@ def _concentric_gauge_svg(
 
 _CSS_BLOCK = """
   :root {
-    --bg-light: oklch(0.958 0.008 250);
-    --surface-light: oklch(0.992 0.003 250);
-    --surface-2-light: oklch(0.935 0.010 250);
-    --hover-light: oklch(0.978 0.005 250);
-    --ink-light: oklch(0.18 0.012 255);
-    --ink-soft-light: oklch(0.36 0.012 255);
-    --muted-light: oklch(0.50 0.012 255);
-    --line-light: oklch(0.22 0.012 255 / 0.09);
-    --line-strong-light: oklch(0.22 0.012 255 / 0.19);
-    --ok-light: oklch(0.52 0.15 164);
-    --ok-ink-light: oklch(0.99 0.003 250);
-    --ok-bg-light: oklch(0.52 0.15 164 / 0.12);
-    --warn-light: oklch(0.62 0.15 70);
-    --warn-bg-light: oklch(0.62 0.15 70 / 0.13);
-    --warn-ink-light: oklch(0.42 0.12 65);
+    /* Apple Liquid Glass + local liquid-glass skill (225deg rim reflection: 0.8, zero thick white rings) */
+    --bg-light: #edf3f9;
+    --mesh-light:
+      radial-gradient(62% 52% at 10% 4%, oklch(0.87 0.085 225 / 0.58) 0%, transparent 66%),
+      radial-gradient(50% 48% at 92% 8%, oklch(0.90 0.075 168 / 0.50) 0%, transparent 64%),
+      radial-gradient(56% 52% at 52% 96%, oklch(0.89 0.065 268 / 0.42) 0%, transparent 68%),
+      linear-gradient(160deg, #f3f7fc 0%, #e8f0f8 52%, #edf2fa 100%);
+    --surface-light: rgba(255, 255, 255, 0.58);
+    --surface-2-light: rgba(255, 255, 255, 0.36);
+    --surface-solid-light: rgba(255, 255, 255, 0.82);
+    --hover-light: rgba(255, 255, 255, 0.78);
+    --ink-light: oklch(0.18 0.016 255);
+    --ink-soft-light: oklch(0.34 0.016 255);
+    --muted-light: oklch(0.47 0.016 255);
+    --line-light: rgba(18, 34, 58, 0.08);
+    --line-strong-light: rgba(18, 34, 58, 0.15);
+    --rim-hi-light: rgba(255, 255, 255, 0.86);
+    --rim-mid-light: rgba(255, 255, 255, 0.24);
+    --rim-back-light: rgba(160, 198, 235, 0.36);
+    --ok-light: oklch(0.50 0.155 164);
+    --ok-ink-light: #ffffff;
+    --ok-bg-light: oklch(0.54 0.15 164 / 0.14);
+    --warn-light: oklch(0.62 0.16 68);
+    --warn-bg-light: oklch(0.64 0.16 68 / 0.15);
+    --warn-ink-light: oklch(0.40 0.13 62);
     --danger-light: oklch(0.55 0.19 25);
-    --danger-bg-light: oklch(0.55 0.19 25 / 0.12);
-    --danger-ink-light: oklch(0.45 0.16 25);
-    --info-light: oklch(0.52 0.14 242);
-    --info-bg-light: oklch(0.52 0.14 242 / 0.11);
-    --info-ink-light: oklch(0.42 0.12 242);
-    --muted-bg-light: oklch(0.22 0.012 255 / 0.07);
-    --track-light: oklch(0.22 0.012 255 / 0.08);
-    --header-light: oklch(0.958 0.008 250 / 0.85);
-    --shadow-light: 0 6px 24px oklch(0.20 0.015 255 / 0.06), inset 0 1px 0 oklch(1 0 0 / 0.9);
+    --danger-bg-light: oklch(0.55 0.19 25 / 0.14);
+    --danger-ink-light: oklch(0.44 0.16 25);
+    --info-light: oklch(0.52 0.15 242);
+    --info-bg-light: oklch(0.52 0.15 242 / 0.13);
+    --info-ink-light: oklch(0.40 0.13 242);
+    --muted-bg-light: rgba(22, 40, 68, 0.07);
+    --track-light: rgba(22, 40, 68, 0.09);
+    --header-light: rgba(255, 255, 255, 0.62);
+    --shadow-light: 0 14px 34px -18px rgba(16, 39, 64, 0.22), 0 2px 6px -2px rgba(16, 39, 64, 0.08);
 
-    --bg-dark: oklch(0.13 0.012 265);
-    --surface-dark: oklch(0.185 0.014 265);
-    --surface-2-dark: oklch(0.155 0.012 265);
-    --hover-dark: oklch(0.22 0.015 265);
-    --ink-dark: oklch(0.955 0.006 260);
-    --ink-soft-dark: oklch(0.82 0.008 260);
-    --muted-dark: oklch(0.64 0.012 260);
-    --line-dark: oklch(1 0 0 / 0.085);
-    --line-strong-dark: oklch(1 0 0 / 0.17);
-    --ok-dark: oklch(0.74 0.14 168);
-    --ok-ink-dark: oklch(0.14 0.03 168);
-    --ok-bg-dark: oklch(0.74 0.14 168 / 0.14);
-    --warn-dark: oklch(0.80 0.14 78);
-    --warn-bg-dark: oklch(0.80 0.14 78 / 0.15);
-    --warn-ink-dark: oklch(0.86 0.11 82);
-    --danger-dark: oklch(0.69 0.18 22);
-    --danger-bg-dark: oklch(0.69 0.18 22 / 0.15);
-    --danger-ink-dark: oklch(0.82 0.12 22);
-    --info-dark: oklch(0.73 0.13 238);
-    --info-bg-dark: oklch(0.73 0.13 238 / 0.14);
-    --info-ink-dark: oklch(0.82 0.10 238);
-    --muted-bg-dark: oklch(1 0 0 / 0.07);
-    --track-dark: oklch(1 0 0 / 0.08);
-    --header-dark: oklch(0.13 0.012 265 / 0.84);
-    --shadow-dark: 0 10px 32px oklch(0 0 0 / 0.30), inset 0 1px 0 oklch(1 0 0 / 0.09);
+    --bg-dark: #0a101d;
+    --mesh-dark:
+      radial-gradient(58% 48% at 12% 6%, oklch(0.32 0.10 245 / 0.52) 0%, transparent 65%),
+      radial-gradient(50% 46% at 88% 10%, oklch(0.30 0.09 182 / 0.42) 0%, transparent 62%),
+      radial-gradient(56% 52% at 50% 96%, oklch(0.28 0.09 282 / 0.38) 0%, transparent 68%),
+      linear-gradient(160deg, #0b1120 0%, #091322 52%, #0c101d 100%);
+    --surface-dark: rgba(22, 32, 52, 0.46);
+    --surface-2-dark: rgba(14, 22, 38, 0.44);
+    --surface-solid-dark: rgba(18, 27, 45, 0.84);
+    --hover-dark: rgba(38, 54, 84, 0.56);
+    --ink-dark: oklch(0.96 0.006 250);
+    --ink-soft-dark: oklch(0.84 0.010 250);
+    --muted-dark: oklch(0.68 0.014 250);
+    --line-dark: rgba(255, 255, 255, 0.085);
+    --line-strong-dark: rgba(255, 255, 255, 0.16);
+    --rim-hi-dark: rgba(255, 255, 255, 0.42);
+    --rim-mid-dark: rgba(255, 255, 255, 0.09);
+    --rim-back-dark: rgba(130, 196, 255, 0.18);
+    --ok-dark: oklch(0.75 0.15 166);
+    --ok-ink-dark: oklch(0.14 0.03 166);
+    --ok-bg-dark: oklch(0.75 0.15 166 / 0.16);
+    --warn-dark: oklch(0.80 0.15 78);
+    --warn-bg-dark: oklch(0.80 0.15 78 / 0.16);
+    --warn-ink-dark: oklch(0.88 0.11 82);
+    --danger-dark: oklch(0.70 0.18 22);
+    --danger-bg-dark: oklch(0.70 0.18 22 / 0.16);
+    --danger-ink-dark: oklch(0.84 0.12 22);
+    --info-dark: oklch(0.74 0.14 238);
+    --info-bg-dark: oklch(0.74 0.14 238 / 0.16);
+    --info-ink-dark: oklch(0.84 0.10 238);
+    --muted-bg-dark: rgba(255, 255, 255, 0.08);
+    --track-dark: rgba(255, 255, 255, 0.10);
+    --header-dark: rgba(16, 24, 40, 0.56);
+    --shadow-dark: 0 18px 42px -16px rgba(0, 0, 0, 0.56), 0 2px 8px -2px rgba(0, 0, 0, 0.34);
 
     --bg: var(--bg-light);
+    --mesh: var(--mesh-light);
     --surface: var(--surface-light);
     --surface-2: var(--surface-2-light);
+    --surface-solid: var(--surface-solid-light);
     --hover: var(--hover-light);
     --ink: var(--ink-light);
     --ink-soft: var(--ink-soft-light);
     --muted: var(--muted-light);
     --line: var(--line-light);
     --line-strong: var(--line-strong-light);
+    --rim-hi: var(--rim-hi-light);
+    --rim-mid: var(--rim-mid-light);
+    --rim-back: var(--rim-back-light);
     --ok: var(--ok-light);
     --ok-ink: var(--ok-ink-light);
     --ok-bg: var(--ok-bg-light);
@@ -367,9 +391,11 @@ _CSS_BLOCK = """
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: var(--bg-dark); --surface: var(--surface-dark); --surface-2: var(--surface-2-dark);
+      --bg: var(--bg-dark); --mesh: var(--mesh-dark);
+      --surface: var(--surface-dark); --surface-2: var(--surface-2-dark); --surface-solid: var(--surface-solid-dark);
       --hover: var(--hover-dark); --ink: var(--ink-dark); --ink-soft: var(--ink-soft-dark);
       --muted: var(--muted-dark); --line: var(--line-dark); --line-strong: var(--line-strong-dark);
+      --rim-hi: var(--rim-hi-dark); --rim-mid: var(--rim-mid-dark); --rim-back: var(--rim-back-dark);
       --ok: var(--ok-dark); --ok-ink: var(--ok-ink-dark); --ok-bg: var(--ok-bg-dark);
       --warn: var(--warn-dark); --warn-bg: var(--warn-bg-dark); --warn-ink: var(--warn-ink-dark);
       --danger: var(--danger-dark); --danger-bg: var(--danger-bg-dark); --danger-ink: var(--danger-ink-dark);
@@ -379,9 +405,11 @@ _CSS_BLOCK = """
     }
   }
   :root[data-theme="dark"] {
-    --bg: var(--bg-dark); --surface: var(--surface-dark); --surface-2: var(--surface-2-dark);
+    --bg: var(--bg-dark); --mesh: var(--mesh-dark);
+    --surface: var(--surface-dark); --surface-2: var(--surface-2-dark); --surface-solid: var(--surface-solid-dark);
     --hover: var(--hover-dark); --ink: var(--ink-dark); --ink-soft: var(--ink-soft-dark);
     --muted: var(--muted-dark); --line: var(--line-dark); --line-strong: var(--line-strong-dark);
+    --rim-hi: var(--rim-hi-dark); --rim-mid: var(--rim-mid-dark); --rim-back: var(--rim-back-dark);
     --ok: var(--ok-dark); --ok-ink: var(--ok-ink-dark); --ok-bg: var(--ok-bg-dark);
     --warn: var(--warn-dark); --warn-bg: var(--warn-bg-dark); --warn-ink: var(--warn-ink-dark);
     --danger: var(--danger-dark); --danger-bg: var(--danger-bg-dark); --danger-ink: var(--danger-ink-dark);
@@ -390,45 +418,17 @@ _CSS_BLOCK = """
     --shadow: var(--shadow-dark);
   }
   :root[data-theme="light"] {
-    --bg: var(--bg-light); --surface: var(--surface-light); --surface-2: var(--surface-2-light);
+    --bg: var(--bg-light); --mesh: var(--mesh-light);
+    --surface: var(--surface-light); --surface-2: var(--surface-2-light); --surface-solid: var(--surface-solid-light);
     --hover: var(--hover-light); --ink: var(--ink-light); --ink-soft: var(--ink-soft-light);
     --muted: var(--muted-light); --line: var(--line-light); --line-strong: var(--line-strong-light);
+    --rim-hi: var(--rim-hi-light); --rim-mid: var(--rim-mid-light); --rim-back: var(--rim-back-light);
     --ok: var(--ok-light); --ok-ink: var(--ok-ink-light); --ok-bg: var(--ok-bg-light);
     --warn: var(--warn-light); --warn-bg: var(--warn-bg-light); --warn-ink: var(--warn-ink-light);
     --danger: var(--danger-light); --danger-bg: var(--danger-bg-light); --danger-ink: var(--danger-ink-light);
     --info: var(--info-light); --info-bg: var(--info-bg-light); --info-ink: var(--info-ink-light);
     --muted-bg: var(--muted-bg-light); --track: var(--track-light); --header-bg: var(--header-light);
     --shadow: var(--shadow-light);
-  }
-
-  @supports (color: light-dark(white, black)) {
-    :root {
-      --bg: light-dark(var(--bg-light), var(--bg-dark));
-      --surface: light-dark(var(--surface-light), var(--surface-dark));
-      --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
-      --hover: light-dark(var(--hover-light), var(--hover-dark));
-      --ink: light-dark(var(--ink-light), var(--ink-dark));
-      --ink-soft: light-dark(var(--ink-soft-light), var(--ink-soft-dark));
-      --muted: light-dark(var(--muted-light), var(--muted-dark));
-      --line: light-dark(var(--line-light), var(--line-dark));
-      --line-strong: light-dark(var(--line-strong-light), var(--line-strong-dark));
-      --ok: light-dark(var(--ok-light), var(--ok-dark));
-      --ok-ink: light-dark(var(--ok-ink-light), var(--ok-ink-dark));
-      --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
-      --warn: light-dark(var(--warn-light), var(--warn-dark));
-      --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
-      --warn-ink: light-dark(var(--warn-ink-light), var(--warn-ink-dark));
-      --danger: light-dark(var(--danger-light), var(--danger-dark));
-      --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
-      --danger-ink: light-dark(var(--danger-ink-light), var(--danger-ink-dark));
-      --info: light-dark(var(--info-light), var(--info-dark));
-      --info-bg: light-dark(var(--info-bg-light), var(--info-bg-dark));
-      --info-ink: light-dark(var(--info-ink-light), var(--info-ink-dark));
-      --muted-bg: light-dark(var(--muted-bg-light), var(--muted-bg-dark));
-      --track: light-dark(var(--track-light), var(--track-dark));
-      --header-bg: light-dark(var(--header-light), var(--header-dark));
-      --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
-    }
   }
 
   @supports not (scrollbar-color: auto) {
@@ -440,12 +440,23 @@ _CSS_BLOCK = """
   *, *::before, *::after { box-sizing: border-box; }
   body {
     margin: 0;
+    min-height: 100vh;
     background: var(--bg);
     color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
     font-size: 14px;
-    line-height: 1.48;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    position: relative;
+  }
+  /* Fixed ambient optical mesh so Liquid Glass surfaces refract real depth */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--mesh);
   }
   code, .num {
     font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
@@ -453,8 +464,8 @@ _CSS_BLOCK = """
   }
   code {
     background: var(--track);
-    padding: 1px 6px;
-    border-radius: 5px;
+    padding: 2px 7px;
+    border-radius: 7px;
     font-size: 12px;
   }
   svg.ico {
@@ -477,16 +488,31 @@ _CSS_BLOCK = """
   :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-ico-moon,
   :root[data-theme="dark"] .theme-ico-moon { display: none; }
 
-  /* Compact Single-Row Sticky Topbar */
+  /* Floating Liquid Glass Pill Topbar */
   .topbar {
     position: sticky;
-    top: 0;
+    top: 12px;
     z-index: 40;
-    height: 52px;
+    max-width: 1276px;
+    margin: 12px auto 0;
+    height: 54px;
+    border-radius: 20px;
     background: var(--header-bg);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    box-shadow: var(--shadow);
+  }
+  .topbar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(135deg, var(--rim-hi) 0%, var(--rim-mid) 30%, transparent 58%, var(--rim-back) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
   }
   .topbar-inner {
     max-width: 1320px;
@@ -530,10 +556,13 @@ _CSS_BLOCK = """
   .toolbar { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 
   .btn {
-    padding: 5px 10px;
-    border-radius: 9px;
-    border: 1px solid var(--line-strong);
-    background: var(--surface);
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    box-shadow: inset 0 1px 0 var(--rim-mid);
     color: var(--ink);
     cursor: pointer;
     font-weight: 600;
@@ -543,14 +572,19 @@ _CSS_BLOCK = """
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    transition: background-color .14s ease, border-color .14s ease;
+    transition: background-color .16s ease, border-color .16s ease, transform .14s cubic-bezier(.2,.8,.2,1);
   }
-  .btn:hover { background: var(--hover); }
+  .btn:hover { background: var(--hover); border-color: var(--line-strong); }
+  .btn:active { transform: scale(0.975); }
   .btn:disabled { opacity: .58; cursor: wait; }
-  .btn.primary { background: var(--ok); color: var(--ok-ink); border-color: transparent; font-weight: 700; }
+  .btn.primary { background: var(--ok); color: var(--ok-ink); border-color: transparent; font-weight: 700; box-shadow: 0 4px 14px -4px var(--ok); }
   .btn.primary:hover { filter: brightness(1.06); }
-  .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink-soft); }
-  .btn.xs { padding: 3px 8px; font-size: 11px; border-radius: 7px; }
+  .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink-soft); box-shadow: none; }
+  .btn.xs { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .model-chip, .vb-tile { transition: none !important; }
+    .btn:active { transform: none !important; }
+  }
   @keyframes spinOnce { to { transform: rotate(360deg); } }
   .spinning { animation: spinOnce .55s linear; }
 
@@ -600,14 +634,32 @@ _CSS_BLOCK = """
   .source-badge.warn { background: var(--danger-bg); color: var(--danger-ink); }
   .source-badge.muted { background: var(--muted-bg); color: var(--muted); }
 
-  /* Spatial Observatory Plates */
+  /* Liquid Glass Observatory Plates (225deg 1px specular rim, zero thick white border) */
   .vb-card {
+    position: relative;
     background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 18px;
+    backdrop-filter: blur(26px) saturate(185%);
+    -webkit-backdrop-filter: blur(26px) saturate(185%);
+    border-radius: 22px;
     box-shadow: var(--shadow);
-    padding: 18px 20px;
+    padding: 20px 22px;
     min-width: 0;
+  }
+  .vb-card::before,
+  .vb-tile::before,
+  details.mwg-acc::before,
+  .task-card::before,
+  dialog::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(135deg, var(--rim-hi) 0%, var(--rim-mid) 28%, transparent 56%, var(--rim-back) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
   }
   .plate-head {
     display: flex;
@@ -695,14 +747,16 @@ _CSS_BLOCK = """
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 9px;
-    border-radius: 8px;
-    border: 1px solid var(--line-strong);
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
     background: var(--surface-2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     color: var(--ink);
-    font-size: 11.5px;
+    font-size: 12px;
     cursor: pointer;
-    transition: background-color .14s ease;
+    transition: background-color .15s ease, transform .14s ease;
   }
   .model-chip:hover { background: var(--hover); }
   .chip-lbl { color: var(--muted); font-weight: 600; }
@@ -711,23 +765,27 @@ _CSS_BLOCK = """
   .vb-tiles {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 14px;
+    margin-bottom: 16px;
   }
   .vb-tile {
+    position: relative;
     background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 15px;
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-radius: 20px;
     box-shadow: var(--shadow);
-    padding: 14px 15px;
+    padding: 16px 17px;
     min-width: 0;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 9px;
+    gap: 10px;
+    transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease;
   }
+  .vb-tile:hover { transform: translateY(-2px); background: var(--hover); }
   .vb-tile > div { min-width: 0; }
-  .vb-tile.tone-warn { border-color: var(--danger); }
+  .vb-tile.tone-warn { box-shadow: 0 0 0 1px var(--danger), var(--shadow); }
   .tile-top {
     display: flex;
     justify-content: space-between;
@@ -790,20 +848,22 @@ _CSS_BLOCK = """
   }
   .gate-label { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
   .task-card {
+    position: relative;
     background: var(--surface);
-    border: 1px solid var(--warn);
-    border-radius: 15px;
-    box-shadow: var(--shadow);
-    padding: 15px 17px;
-    margin-bottom: 12px;
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-radius: 20px;
+    box-shadow: 0 0 0 1px var(--warn), var(--shadow);
+    padding: 16px 18px;
+    margin-bottom: 14px;
   }
   .task-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
   .meta { font-size: 12px; color: var(--muted); margin: 4px 0 10px; overflow-wrap: anywhere; }
   pre {
     background: var(--surface-2);
     border: 1px solid var(--line);
-    padding: 10px 12px;
-    border-radius: 9px;
+    padding: 11px 13px;
+    border-radius: 12px;
     font-size: 12px;
     overflow: auto;
     max-height: 220px;
@@ -813,20 +873,23 @@ _CSS_BLOCK = """
   .revise-form { display: flex; gap: 6px; flex: 1; min-width: 220px; }
   input[type=text], input[type=number], input[type=password] {
     width: 100%;
-    padding: 7px 10px;
+    padding: 8px 12px;
     border: 1px solid var(--line-strong);
-    border-radius: 8px;
+    border-radius: 12px;
     background: var(--surface-2);
     color: var(--ink);
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   /* Modern Web Guidance: Semantic Accordion (<details>) */
   details.mwg-acc {
+    position: relative;
     background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 13px;
-    margin-bottom: 10px;
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
   }
   details.mwg-acc > summary {
     list-style: none;
@@ -948,25 +1011,29 @@ _CSS_BLOCK = """
     color: var(--muted);
   }
 
-  /* Light-Dismiss Modal Dialog */
+  /* Light-Dismiss Liquid Glass Modal Dialog */
   dialog {
-    border: 1px solid var(--line-strong);
-    border-radius: 16px;
+    position: fixed;
+    border: none;
+    border-radius: 24px;
     max-width: 640px;
     width: 92%;
-    padding: 20px 22px;
-    background: var(--surface);
+    padding: 22px 24px;
+    background: var(--surface-solid);
+    backdrop-filter: blur(32px) saturate(195%);
+    -webkit-backdrop-filter: blur(32px) saturate(195%);
     color: var(--ink);
-    box-shadow: 0 24px 60px oklch(0 0 0 / 0.45);
+    box-shadow: 0 28px 70px -12px rgba(0, 0, 0, 0.45);
   }
   dialog::backdrop {
-    background: oklch(0.08 0.01 255 / 0.62);
-    backdrop-filter: blur(4px);
+    background: rgba(8, 14, 28, 0.42);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
   .dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin: 14px 0; }
   .form-grid .full { grid-column: 1 / -1; }
-  .field label { display: block; font-size: 11.5px; font-weight: 600; margin-bottom: 4px; color: var(--ink-soft); }
+  .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--ink-soft); }
   .presets { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
   .notify-row { display: flex; gap: 8px; align-items: center; }
 
@@ -976,11 +1043,13 @@ _CSS_BLOCK = """
     bottom: 20px;
     z-index: 90;
     max-width: 440px;
-    padding: 10px 14px;
-    border-radius: 10px;
+    padding: 11px 16px;
+    border-radius: 16px;
     font-size: 12.5px;
     font-weight: 600;
-    background: var(--surface);
+    background: var(--surface-solid);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
     color: var(--ink);
     border: 1px solid var(--line-strong);
     box-shadow: var(--shadow);
