@@ -2366,12 +2366,16 @@ def render_cockpit_page(
         tile_actions = ""
         if pool_id == "paid_gemini_api":
             paid_meta = p.get("meta") or {}
+            g_cur = str(paid_meta.get("currency_symbol") or "$")
             paid_local_used = float(paid_meta.get("local_used_usd") or 0.0)
             grants = paid_meta.get("grants") or []
             if isinstance(grants, list) and grants:
+                def _fmt_grant(v: float) -> str:
+                    return f"{g_cur}{v:,.0f}" if g_cur in ("¥", "₩") and abs(v - round(v)) < 1e-6 else f"{g_cur}{v:,.2f}"
+
                 g_rows = "".join(
-                    f"<tr><th class='num'>${float(g.get('remaining', 0)):.2f} / ${float(g.get('original', 0)):.2f}</th>"
-                    f"<td data-col='{html.escape('已扣' if not is_en else 'Used')}' class='num'>-${float(g.get('used', 0)):.2f}</td>"
+                    f"<tr><th class='num'>{html.escape(_fmt_grant(float(g.get('remaining', 0))))} / {html.escape(_fmt_grant(float(g.get('original', 0))))}</th>"
+                    f"<td data-col='{html.escape('已扣' if not is_en else 'Used')}' class='num'>-{html.escape(_fmt_grant(float(g.get('used', 0))))}</td>"
                     f"<td data-col='{html.escape('到期日' if not is_en else 'Expires')}' class='num'>{html.escape(str(g.get('end_date') or '-'))}</td></tr>"
                     for g in grants
                 )

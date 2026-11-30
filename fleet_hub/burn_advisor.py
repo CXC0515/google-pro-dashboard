@@ -229,6 +229,11 @@ def build_burn_recommendations(
     paid = by_pool.get("paid_gemini_api") or {}
     paid_meta = paid.get("meta") or {}
     if paid_meta.get("gcp_synced"):
+        g_cur = str(paid_meta.get("currency_symbol") or "$")
+
+        def _fmt_g(val: float) -> str:
+            return f"{g_cur}{val:,.0f}" if g_cur in ("¥", "₩") and abs(val - round(val)) < 1e-6 else f"{g_cur}{val:,.2f}"
+
         rem_usd = float(paid_meta.get("remaining_usd") or 0.0)
         bud_usd = float(paid_meta.get("budget_usd") or 0.0)
         used_usd = float(paid_meta.get("used_usd") or 0.0)
@@ -242,8 +247,8 @@ def build_burn_recommendations(
                     "severity": "urgent",
                     "pool": "Google Cloud 赠金到期预警",
                     "pool_en": "GCP Grant Expiration Alert",
-                    "title": f"一笔 ${eg_rem:.2f} 赠金将在 {eg_days} 天后（{eg_end}）过期",
-                    "title_en": f"${eg_rem:.2f} GCP grant expires in {eg_days}d ({eg_end})",
+                    "title": f"一笔 {_fmt_g(eg_rem)} 赠金将在 {eg_days} 天后（{eg_end}）过期",
+                    "title_en": f"{_fmt_g(eg_rem)} GCP grant expires in {eg_days}d ({eg_end})",
                     "action": "建议优先把这部分额度用于 Gemini Batch API（半价）或 Cloud VM / 存储开销，避免过期作废。",
                     "action_en": "Burn this grant on Gemini Batch API (50% off) or Cloud VM / Cloud Storage before expiry.",
                     "command": "https://console.cloud.google.com/billing/credits",
@@ -255,15 +260,15 @@ def build_burn_recommendations(
                     "severity": "info",
                     "pool": "Google Cloud 赠金实测账本",
                     "pool_en": "GCP Billing Credits Ledger",
-                    "title": f"GCP 赠金池实测可用 ${rem_usd:.2f} / ${bud_usd:.2f}（Cloud VM 与云服务已扣 ${used_usd:.2f}）",
-                    "title_en": f"GCP Credits: ${rem_usd:.2f} / ${bud_usd:.2f} left (${used_usd:.2f} spent on Cloud/API)",
+                    "title": f"GCP 赠金池实测可用 {_fmt_g(rem_usd)} / {_fmt_g(bud_usd)}（云服务已扣 {_fmt_g(used_usd)}）",
+                    "title_en": f"GCP Credits: {_fmt_g(rem_usd)} / {_fmt_g(bud_usd)} left ({_fmt_g(used_usd)} spent on Cloud/API)",
                     "action": (
-                        f"最早一笔剩余 ${eg_rem:.2f} 到期日为 {eg_end}（有效期内可跨月抵扣 Cloud VM / Gemini API）。"
+                        f"最早一笔剩余 {_fmt_g(eg_rem)} 到期日为 {eg_end}（有效期内可跨月抵扣 Cloud VM / Gemini API）。"
                         if eg_end
                         else "可随时点卡片上的「同步 GCP 赠金」刷新最新扣费。"
                     ),
                     "action_en": (
-                        f"Earliest tranche ${eg_rem:.2f} expires {eg_end} (covers Cloud VM & Gemini Batch API)."
+                        f"Earliest tranche {_fmt_g(eg_rem)} expires {eg_end} (covers Cloud VM & Gemini Batch API)."
                         if eg_end
                         else "Click Sync GCP Credits on the card to refresh deductions."
                     ),

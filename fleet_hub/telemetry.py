@@ -304,18 +304,22 @@ def sync_gcp_credits_live(db: FleetDB, login_mode: bool = False) -> tuple[bool, 
     except (subprocess.SubprocessError, OSError, json.JSONDecodeError) as exc:
         return False, f"读取 GCP 账单失败: {exc}", None
 
+    def _fmt_amt(val: float, sym: str) -> str:
+        return f"{sym}{val:,.0f}" if sym in ("¥", "₩") and abs(val - round(val)) < 1e-6 else f"{sym}{val:,.2f}"
+
     status = parsed.get("status")
     if status == "ok":
         db.set_meta("telemetry_gcp_credits_json", json.dumps(parsed, ensure_ascii=False))
         db.sync_pool_budget("paid_gemini_api", float(parsed.get("original_total") or 0.0))
         invalidate_telemetry_cache()
+        cur = str(parsed.get("currency_symbol") or "$")
         rem = float(parsed["remaining_total"])
         orig = float(parsed["original_total"])
         used = float(parsed["used_total"])
         cnt = int(parsed["active_grants_count"])
-        return True, f"已自动同步 GCP 赠金账单（{cnt} 笔生效）：剩余 ${rem:.2f} / ${orig:.2f}（已扣 ${used:.2f}）", parsed
+        return True, f"已自动同步 GCP 赠金账单（{cnt} 笔生效）：剩余 {_fmt_amt(rem, cur)} / {_fmt_amt(orig, cur)}（已扣 {_fmt_amt(used, cur)}）", parsed
     if status == "needs_login":
-        return False, "Google Cloud 浏览器会话未登录或已过期，请终端运行一次 `ultra gcp-login` 后重试", parsed
+        return False, "Google Cloud 浏览器会话未登录或已过期，请终端运行一次 `pro gcp-login` 后重试", parsed
     return False, f"GCP 账单读取未完成: {parsed.get('reason') or status}", parsed
 
 
@@ -335,6 +339,11 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
         except json.JSONDecodeError:
             gcp = None
         if isinstance(gcp, dict) and gcp.get("status") == "ok":
+            cur = str(gcp.get("currency_symbol") or "$")
+
+            def _fmt(val: float) -> str:
+                return f"{cur}{val:,.0f}" if cur in ("¥", "₩") and abs(val - round(val)) < 1e-6 else f"{cur}{val:,.2f}"
+
             rem = float(gcp.get("remaining_total") or 0.0)
             orig = float(gcp.get("original_total") or 0.0)
             used = float(gcp.get("used_total") or 0.0)
@@ -343,31 +352,32 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
             pct = max(0.0, min(100.0, (rem / max(orig, 0.01)) * 100.0))
             tone = "warn" if pct < 15.0 else "live"
             exp_note = (
-                f" · 最近到期: ${float(eg['remaining']):.2f} ({eg['end_date']})"
+                f" / 最近到期: {_fmt(float(eg['remaining']))} ({eg['end_date']})"
                 if isinstance(eg, dict) and eg.get("end_date")
                 else ""
             )
             exp_note_en = (
-                f" · Next expiry: ${float(eg['remaining']):.2f} ({eg['end_date']})"
+                f" / Next expiry: {_fmt(float(eg['remaining']))} ({eg['end_date']})"
                 if isinstance(eg, dict) and eg.get("end_date")
                 else ""
             )
-            local_note = f" · 本机 API 记账 ${local_usd:.4f} ({calls} 次)" if calls > 0 else ""
-            local_note_en = f" · Local API ${local_usd:.4f} ({calls} calls)" if calls > 0 else ""
+            local_note = f" / 本机 API 记账 ${local_usd:.4f} ({calls} 次)" if calls > 0 else ""
+            local_note_en = f" / Local API ${local_usd:.4f} ({calls} calls)" if calls > 0 else ""
             return {
                 "pool": "paid_gemini_api",
                 "title": "Google Cloud / Gemini 赠金池",
                 "title_en": "Google Cloud / Gemini Credits",
-                "badge": f"🟢 GCP 账单 · {cnt} 笔生效",
-                "badge_en": f"🟢 GCP Grants · {cnt} active",
+                "badge": f"🟢 GCP 账单 {cnt} 笔生效",
+                "badge_en": f"🟢 GCP Grants {cnt} active",
                 "badge_tone": tone,
-                "primary": f"剩余 ${rem:.2f} / ${orig:.2f}",
-                "primary_en": f"${rem:.2f} / ${orig:.2f} left",
-                "detail": f"总已扣 ${used:.2f}（含 VPS / 云服务 / API）{exp_note}{local_note}",
-                "detail_en": f"${used:.2f} spent (VPS / Cloud / API){exp_note_en}{local_note_en}",
+                "primary": f"剩余 {_fmt(rem)} / {_fmt(orig)}",
+                "primary_en": f"{_fmt(rem)} / {_fmt(orig)} left",
+                "detail": f"总已扣 {_fmt(used)}（含 VPS / 云服务 / API）{exp_note}{local_note}",
+                "detail_en": f"{_fmt(used)} spent (VPS / Cloud / API){exp_note_en}{local_note_en}",
                 "pct": pct,
                 "meta": {
                     "gcp_synced": True,
+                    "currency_symbol": cur,
                     "local_used_usd": local_usd,
                     "used_usd": used,
                     "remaining_usd": rem,

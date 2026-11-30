@@ -1684,6 +1684,29 @@ class TestProDashboardV1(unittest.TestCase):
             self.assertEqual(ch, "chrome")
             self.assertTrue(str(pdir).endswith("gcp-profile"))
 
+    def test_gcp_credits_jpy_currency_detection_and_rendering(self) -> None:
+        headers = ["Credit name", "Status", "Type", "Remaining value", "Original value", "Scope", "ID", "Promo", "Start date", "End date"]
+        rows = [
+            ["Welcome credit", "Available", "Promo", "¥47,462", "¥47,462", "All", "1", "P1", "Nov 30, 2026", "Mar 1, 2027"],
+            ["Monthly benefit", "Available", "Monthly", "¥1,583", "¥1,583", "All", "2", "P2", "Nov 30, 2026", "Nov 30, 2027"],
+        ]
+        parsed = parse_gcp_credits_table(headers, rows, now=datetime(2026, 11, 30, tzinfo=timezone.utc))
+        self.assertEqual(parsed["currency_symbol"], "¥")
+        self.assertAlmostEqual(parsed["remaining_total"], 49045.0)
+
+        with tempfile.TemporaryDirectory(prefix="gcp-jpy-") as td:
+            db = FleetDB(Path(td) / "test.sqlite")
+            db.set_meta("telemetry_gcp_credits_json", json.dumps(parsed, ensure_ascii=False))
+            card = _probe_paid_api(db)
+            self.assertIn("¥49,045", card["primary"])
+            self.assertNotIn("$49,045", card["primary"])
+            self.assertNotIn("$49045", card["primary"])
+
+            advice = build_burn_recommendations([card], secrets=RuntimeSecrets())
+            joined_adv = json.dumps(advice, ensure_ascii=False)
+            self.assertIn("¥49,045", joined_adv)
+            self.assertNotIn("$49,045", joined_adv)
+
 
 if __name__ == "__main__":
     unittest.main()

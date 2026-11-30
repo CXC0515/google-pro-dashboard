@@ -19,6 +19,22 @@ MONEY_RE = re.compile(r"-?[\d,]+(?:\.\d+)?")
 CN_DATE_RE = re.compile(r"(\d{4})\D+(\d{1,2})\D+(\d{1,2})")
 
 
+CURRENCY_PREFIX_RE = re.compile(r"(HK\$|NT\$|US\$|CA\$|AU\$|A\$|S\$|R\$|JP¥|CN¥|[¥￥€£₩₹$])")
+
+
+def _detect_currency_symbol(text: str) -> str:
+    cleaned = text.replace("\u00a0", " ").strip()
+    m = CURRENCY_PREFIX_RE.search(cleaned)
+    if not m:
+        return ""
+    sym = m.group(1)
+    if sym in ("￥", "JP¥", "CN¥"):
+        return "¥"
+    if sym == "US$":
+        return "$"
+    return sym
+
+
 def _parse_money(text: str) -> float | None:
     cleaned = text.replace("\u00a0", " ").strip()
     m = MONEY_RE.search(cleaned)
@@ -70,6 +86,7 @@ def parse_gcp_credits_table(
     grants: list[dict[str, Any]] = []
     remaining_total = 0.0
     original_total = 0.0
+    detected_symbol = ""
 
     for row in rows:
         if len(row) <= max(idx_status, idx_rem, idx_orig):
@@ -81,6 +98,8 @@ def parse_gcp_credits_table(
         orig = _parse_money(row[idx_orig])
         if rem is None or orig is None:
             continue
+        if not detected_symbol:
+            detected_symbol = _detect_currency_symbol(row[idx_rem]) or _detect_currency_symbol(row[idx_orig])
 
         name = row[idx_name].strip() if idx_name < len(row) else "Cloud Credit"
         start_iso = _parse_date_iso(row[idx_start]) if idx_start < len(row) else ""
@@ -119,7 +138,7 @@ def parse_gcp_credits_table(
 
     return {
         "status": "ok",
-        "currency_symbol": "$",
+        "currency_symbol": detected_symbol or "$",
         "remaining_total": remaining_total,
         "original_total": original_total,
         "used_total": used_total,
@@ -276,7 +295,11 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
                     )
                     headers = table_data.get("headers") or []
                     rows = table_data.get("rows") or []
-                    if headers and any("$" in cell or "available" in cell.lower() for r in rows for cell in r):
+                    if headers and any(
+                        any(ch in cell for ch in ("$", "¥", "￥", "€", "£")) or "available" in cell.lower()
+                        for r in rows
+                        for cell in r
+                    ):
                         break
                     await page.wait_for_timeout(500)
 
