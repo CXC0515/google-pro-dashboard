@@ -1662,6 +1662,14 @@ class TestProDashboardV1(unittest.TestCase):
         self.assertIn("ring-svg", html_out)
         self.assertIn("pending-strip", html_out)
 
+    def test_optional_lease_does_not_swallow_inner_exception(self) -> None:
+        from fleet_hub.gcp_credits_probe import _optional_lease
+
+        with tempfile.TemporaryDirectory(prefix="gcp-lease-") as td:
+            with self.assertRaisesRegex(ValueError, "real inner error"):
+                with _optional_lease(Path(td)):
+                    raise ValueError("real inner error")
+
 
 if __name__ == "__main__":
     unittest.main()

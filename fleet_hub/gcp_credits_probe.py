@@ -167,13 +167,23 @@ def _resolve_profile_dir() -> tuple[Path, str]:
 
 @contextlib.contextmanager
 def _optional_lease(profile_dir: Path):
+    lease_cm = None
     try:
         from gflow_cli.profile_lease import ProfileLease
 
-        with ProfileLease(profile_dir):
-            yield
+        lease_cm = ProfileLease(profile_dir)
+        lease_cm.__enter__()
     except Exception:
+        lease_cm = None
+
+    try:
         yield
+    finally:
+        if lease_cm is not None:
+            try:
+                lease_cm.__exit__(None, None, None)
+            except Exception:
+                pass
 
 
 def _proxy_kwargs() -> dict[str, Any]:
@@ -257,7 +267,7 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
                 if not rows:
                     return {
                         "status": "empty",
-                        "reason": "No billing credit rows found (check billing permissions or run `ultra gcp-login`).",
+                        "reason": "No billing credit rows found (check billing permissions or run `pro gcp-login`).",
                     }
                 return parse_gcp_credits_table(headers, rows)
             finally:
