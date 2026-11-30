@@ -1,4 +1,4 @@
-"""Spatial Observatory Telemetry & Governance Cockpit UI (zero external deps, dual-theme, bilingual ZH/EN)."""
+"""macOS System Monitor x iOS 27 Liquid Glass Cockpit UI (zero external deps, dual-theme, bilingual ZH/EN)."""
 
 from __future__ import annotations
 
@@ -13,87 +13,99 @@ from .config import RuntimeSecrets, redact_path
 GITHUB_REPO_URL = "https://github.com/CXC0515/google-pro-dashboard"
 
 _LEADING_EMOJI_RE = re.compile(r"^[\s🟢🟡🟠🔵⚪⚡🔄📋⚙️✅🤖📱🔥📊🧩🗂️🔗🕶️🔓🌐✏️🔑⚖️⭐☆★🎉✨]+")
+_VERSION_RE = re.compile(r"v\d+\.\d+(?:\.\d+)?")
 
 ICONS: dict[str, str] = {
     "bolt": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
-    "refresh": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
-    "eye_off": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
-    "eye": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
-    "sliders": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
-    "copy": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-    "arrow_up_right": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
-    "check": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    "refresh": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+    "eye_off": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+    "eye": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    "sliders": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>',
+    "copy": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    "arrow_up_right": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
+    "check": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
     "close": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
-    "bell": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
-    "sun": '<svg class="ico theme-ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
-    "moon": '<svg class="ico theme-ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
-    "globe": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    "bell": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    "sun": '<svg class="ico ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+    "moon": '<svg class="ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
     "star": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
     "sparkle": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>',
     "download": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    "cpu": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>',
+    "dollar": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+    "cloud": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+    "clock": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    "flow": '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
 }
 
 STRINGS: dict[str, dict[str, str]] = {
     "zh": {
         "page_title": "Google AI Pro Dashboard",
+        "brand_short": "Pro Dashboard",
+        "nav_overview": "总览",
+        "nav_approval": "任务审批",
+        "nav_system": "系统与项目",
         "runtime_fallback": "Antigravity 2.0 原生控制面",
-        "btn_refresh": "刷新",
+        "live_tag": "实时",
+        "roi_kicker": "7d 回本",
+        "dock_notify": "推送通知",
+        "btn_refresh": "刷新遥测",
         "btn_wakeup": "唤醒 5h 池",
         "copy_model_tip": "点击复制模型 ID",
         "btn_settings": "校准设置",
         "btn_test_push": "测试推送",
-        "btn_privacy_on": "脱敏",
+        "btn_privacy_on": "脱敏模式",
         "btn_privacy_off": "已脱敏",
         "btn_theme_title": "切换明暗主题",
-        "sec_gauges": "Antigravity 双周期同心仪表",
-        "sec_routing": "当下最优算力路由决策",
-        "lbl_rec_coding": "主力编码",
-        "lbl_rec_triage": "轻量调度",
-        "sec_advisor": "Google AI Pro 算力调度参谋",
-        "advisor_empty": "当前各算力池均处于健康平衡状态。",
+        "sec_gauges": "Antigravity",
+        "sec_routing": "当下决策",
+        "lbl_rec_coding": "编码",
+        "lbl_rec_triage": "分诊",
+        "sec_advisor": "算力调度参谋",
+        "advisor_empty": "各算力池处于均衡状态",
         "sec_pools": "外部与云端算力池",
-        "sec_wheels": "原生 Antigravity 运行底座",
-        "sec_awaiting": "黄区合入闸门",
-        "awaiting_clear": "0 个待合入工单 · 隔离 Worktree 待命",
-        "diff_verify": "差异统计与单测输出",
-        "btn_approve": "批准并合入 main",
+        "sec_pending": "可激活",
+        "pending_clear": "全部可选算力池已接入",
+        "sec_awaiting": "待审批工单",
+        "awaiting_clear": "没有待审批的工单",
+        "diff_verify": "查看变更与单测",
+        "btn_approve": "批准合入",
         "btn_revise": "退回修改",
-        "placeholder_revise": "输入修改意见...",
-        "sec_history": "任务历史归档",
-        "sec_matrix": "跨端同步项目矩阵（AI-Projects）",
-        "th_id": "工单 ID",
+        "placeholder_revise": "修改意见（可选）",
+        "sec_history": "任务历史",
+        "sec_matrix": "AI-Projects 项目矩阵",
+        "th_id": "ID",
         "th_proj": "项目",
         "th_title": "标题",
         "th_status": "状态",
-        "th_updated": "更新时间",
-        "th_path": "本地路径",
-        "th_summary": "状态摘要",
+        "th_updated": "更新",
+        "th_path": "路径",
+        "th_summary": "摘要",
         "sync_gcp": "同步 GCP 赠金",
         "gcp_credits": "账单页",
-        "grants_summary": "查看生效赠金明细",
+        "grants_summary": "GCP 生效赠金",
         "modal_title": "设置与赠金额度校准",
-        "modal_desc": "保存至本机 secrets.env（权限 600，绝不入库）。密钥框留空表示保持原有配置不变。",
-        "preset_label": "一键填入月度赠金基数：",
+        "modal_desc": "保存至本机 secrets.env（权限 600）。密钥框留空表示保持原值不变。",
+        "preset_label": "月度赠金预设：",
         "lbl_budget": "Cloud / Gemini API 本月赠金总额 (USD)",
-        "lbl_rem_quick": "按 GCP 账单页「当前剩余美元」快速校准（可选，填了自动反推外部已用）",
+        "lbl_rem_quick": "按 GCP 账单当前剩余美元快速校准（可选）",
         "lbl_ext_used": "外部已消耗金额 (USD)",
         "lbl_flow_cap": "Flow 月度基础积分",
         "lbl_colab_cap": "Colab 月度 CU 基数",
         "lbl_model": "默认分诊模型",
         "lbl_proxy": "本地代理地址（可选）",
-        "lbl_notify": "Apprise 推送通道 URL（多个逗号分隔，如 tgram://... 或 bark://...）",
+        "lbl_notify": "推送通知 URL（多个逗号分隔，如 tgram://... 或 bark://...）",
         "lbl_api_key": "Gemini Paid API Key（留空保持不变）",
-        "lbl_tg_token": "Telegram Bot Token（可选快捷兼容，留空保持不变）",
-        "lbl_tg_chat": "Telegram Chat ID（可选，留空保持不变）",
-        "btn_save": "保存配置并刷新",
+        "lbl_tg_token": "Telegram Bot Token（留空保持不变）",
+        "lbl_tg_chat": "Telegram Chat ID（留空保持不变）",
+        "btn_save": "保存配置",
         "btn_cancel": "取消",
         "no_rows": "暂无记录",
         "copy_cmd": "复制",
         "copied": "已复制",
         "copy_err": "复制失败，请手动复制",
         "run_now": "执行",
-        "footer_left": "纯本机 127.0.0.1 · 原生 Antigravity 2.0 驱动 · 快捷键：R 刷新 · S 校准 · Esc 关闭弹窗",
-        "github_repo": "GitHub 仓库",
+        "github_repo": "GitHub",
         "star_prompt_title": "觉得 Google AI Pro Dashboard 好用吗？",
         "star_prompt_desc": "给 GitHub 仓库点亮一颗 Star 支持开源迭代，点完有惊喜散花",
         "star_cta": "一键点亮 Star",
@@ -101,7 +113,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "star_open_gh": "前往 GitHub 点 Star",
         "star_dismiss": "暂不",
         "star_thanks_title": "感谢你的 Star 支持！",
-        "star_thanks_desc": "祝你高效用好双 5h 池与全部 Pro / Ultra 算力额度！",
+        "star_thanks_desc": "祝你高效用好双 5h 池与全部 Pro 算力额度！",
         "btn_check_update": "检查更新",
         "upd_checking": "检查中…",
         "upd_title": "发现 GitHub 新版本",
@@ -110,50 +122,58 @@ STRINGS: dict[str, dict[str, str]] = {
         "upd_updating": "正在更新…",
         "upd_restarting": "正在重启驾驶舱…",
         "upd_view_diff": "查看变更",
-        "upd_latest": "当前已是最新版本",
+        "upd_latest": "已是最新",
         "upd_offline": "检查更新失败（无法连接 GitHub）",
         "upd_behind": "领先本地 {n} 个提交",
     },
     "en": {
         "page_title": "Google AI Pro Dashboard",
+        "brand_short": "Pro Dashboard",
+        "nav_overview": "Overview",
+        "nav_approval": "Approvals",
+        "nav_system": "System & Projects",
         "runtime_fallback": "Antigravity 2.0 Native Control Plane",
-        "btn_refresh": "Refresh",
-        "btn_wakeup": "Wakeup 5h",
+        "live_tag": "Live",
+        "roi_kicker": "7d ROI",
+        "dock_notify": "Alerts",
+        "btn_refresh": "Refresh Telemetry",
+        "btn_wakeup": "Wake 5h Pool",
         "copy_model_tip": "Click to copy model ID",
         "btn_settings": "Calibrate",
         "btn_test_push": "Test Alert",
-        "btn_privacy_on": "Mask",
+        "btn_privacy_on": "Privacy Mode",
         "btn_privacy_off": "Masked",
         "btn_theme_title": "Toggle color theme",
-        "sec_gauges": "Antigravity Dual-Cycle Gauges",
-        "sec_routing": "Next Best Routing Move",
-        "lbl_rec_coding": "Coding Route",
-        "lbl_rec_triage": "Triage Route",
+        "sec_gauges": "Antigravity",
+        "sec_routing": "Routing Move",
+        "lbl_rec_coding": "Code",
+        "lbl_rec_triage": "Triage",
         "sec_advisor": "Pro Burn Advisor",
-        "advisor_empty": "All quota pools are balanced.",
+        "advisor_empty": "All quota pools are balanced",
         "sec_pools": "Cloud & External Quota Pools",
-        "sec_wheels": "Native Antigravity Stack",
-        "sec_awaiting": "Yellow-Zone Approval Gate",
-        "awaiting_clear": "0 pending merges · isolated worktrees idle",
-        "diff_verify": "Diff & Verification",
-        "btn_approve": "Approve & Merge to main",
+        "sec_pending": "Ready to Activate",
+        "pending_clear": "All optional quota pools connected",
+        "sec_awaiting": "Pending Approvals",
+        "awaiting_clear": "No tasks awaiting approval",
+        "diff_verify": "View diff & tests",
+        "btn_approve": "Approve & Merge",
         "btn_revise": "Request Revision",
-        "placeholder_revise": "Enter revision notes...",
+        "placeholder_revise": "Revision notes (optional)",
         "sec_history": "Task History",
-        "sec_matrix": "Synced Project Matrix (AI-Projects)",
-        "th_id": "Task ID",
+        "sec_matrix": "AI-Projects Matrix",
+        "th_id": "ID",
         "th_proj": "Project",
         "th_title": "Title",
         "th_status": "Status",
         "th_updated": "Updated",
-        "th_path": "Local Path",
+        "th_path": "Path",
         "th_summary": "Summary",
         "sync_gcp": "Sync GCP Credits",
-        "gcp_credits": "GCP Console",
-        "grants_summary": "Active grants & deductions",
+        "gcp_credits": "Billing",
+        "grants_summary": "Active GCP Grants",
         "modal_title": "Settings & Credit Calibration",
-        "modal_desc": "Saved locally to secrets.env (chmod 600, never committed). Leave secret inputs blank to keep existing values.",
-        "preset_label": "Quick-fill monthly Cloud credit tier:",
+        "modal_desc": "Saved locally to secrets.env (chmod 600). Leave secret inputs blank to keep existing values.",
+        "preset_label": "Monthly credit presets:",
         "lbl_budget": "Monthly Cloud / Gemini Credit Budget (USD)",
         "lbl_rem_quick": "Quick-calibrate from GCP Remaining Balance USD (optional)",
         "lbl_ext_used": "External Used USD",
@@ -161,18 +181,17 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_colab_cap": "Colab Monthly Baseline CU",
         "lbl_model": "Triage Model",
         "lbl_proxy": "HTTP Proxy URL (optional)",
-        "lbl_notify": "Apprise Notify URLs (comma-separated, e.g. tgram://..., bark://...)",
+        "lbl_notify": "Push Alert URLs (comma-separated, e.g. tgram://..., bark://...)",
         "lbl_api_key": "Gemini Paid API Key (leave blank to keep)",
         "lbl_tg_token": "Telegram Bot Token (leave blank to keep)",
         "lbl_tg_chat": "Telegram Chat ID (leave blank to keep)",
-        "btn_save": "Save & Refresh",
+        "btn_save": "Save",
         "btn_cancel": "Cancel",
         "no_rows": "No records yet",
         "copy_cmd": "Copy",
         "copied": "Copied",
         "copy_err": "Copy failed",
-        "run_now": "Run Now",
-        "footer_left": "Loopback 127.0.0.1 · Native Antigravity 2.0 · Shortcuts: R Refresh · S Calibrate · Esc Close",
+        "run_now": "Run",
         "github_repo": "GitHub",
         "star_prompt_title": "Enjoying Google AI Pro Dashboard?",
         "star_prompt_desc": "Give us a star on GitHub to help the project grow!",
@@ -181,7 +200,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "star_open_gh": "Open GitHub",
         "star_dismiss": "Dismiss",
         "star_thanks_title": "Thanks for the star!",
-        "star_thanks_desc": "May your dual 5h and Pro/Ultra pools never go to waste.",
+        "star_thanks_desc": "May your dual 5h and Pro pools never go to waste.",
         "btn_check_update": "Check Updates",
         "upd_checking": "Checking…",
         "upd_title": "Update Available",
@@ -198,19 +217,25 @@ STRINGS: dict[str, dict[str, str]] = {
 
 _EXT_POOL_ORDER: dict[str, int] = {
     "colab_cu": 0,
-    "flow_credits": 1,
-    "paid_gemini_api": 2,
-    "gdrive_bus": 3,
-    "ai_studio_daily": 4,
+    "paid_gemini_api": 1,
+    "gdrive_bus": 2,
+    "storage_drive": 2,
+    "ai_studio_daily": 3,
+    "flow_credits": 4,
 }
 
 
+def _no_mid_dot(text: str) -> str:
+    """Strip U+00B7 middle dots to maintain clean UI typography."""
+    return str(text or "").replace(" \u00b7 ", " / ").replace("\u00b7", " ").strip()
+
+
 def _clean_badge(text: str) -> str:
-    return _LEADING_EMOJI_RE.sub("", str(text or "")).strip()
+    return _no_mid_dot(_LEADING_EMOJI_RE.sub("", str(text or "")).strip())
 
 
 def _bar_color(pool_id: str, pct: float) -> str:
-    if pool_id == "gdrive_bus":
+    if pool_id in ("gdrive_bus", "storage_drive"):
         return "var(--info)"
     if pct >= 40.0:
         return "var(--ok)"
@@ -223,1047 +248,852 @@ def _pick_lang(item: dict[str, Any], key: str, is_en: bool) -> str:
     if is_en:
         en_val = item.get(f"{key}_en")
         if en_val is not None and str(en_val) != "":
-            return str(en_val)
-    return str(item.get(key) or "")
+            return _no_mid_dot(str(en_val))
+    return _no_mid_dot(str(item.get(key) or ""))
 
 
 def _concentric_gauge_svg(
+    pool_id: str,
     pct_outer: float | None,
     pct_inner: float | None,
-    color_outer: str,
-    color_inner: str,
 ) -> str:
-    """Render a 92x92 dual-ring concentric SVG gauge (outer=5h, inner=7d weekly)."""
-    r_o = 36.0
+    """Render a 140x140 dual-ring concentric SVG gauge (outer=5h, inner=7d weekly)."""
+    r_o = 60.0
     c_o = 2.0 * 3.14159265 * r_o
-    r_i = 26.0
+    r_i = 46.0
     c_i = 2.0 * 3.14159265 * r_i
+
+    is_claude = "claude" in pool_id
+    grad_id = "gradClaude" if is_claude else "gradGemini"
+    c_start, c_end = ("#BF5AF2", "#FF9F0A") if is_claude else ("#0A84FF", "#64D2FF")
+    glow = "rgba(191, 90, 242, .35)" if is_claude else "rgba(10, 132, 255, .36)"
+
+    defs = (
+        f'<defs><linearGradient id="{grad_id}" x1="0%" y1="0%" x2="100%" y2="100%">'
+        f'<stop offset="0%" stop-color="{c_start}"/><stop offset="100%" stop-color="{c_end}"/>'
+        f"</linearGradient></defs>"
+    )
 
     if pct_outer is None and pct_inner is None:
         return (
-            '<svg class="gauge-svg" viewBox="0 0 92 92" aria-hidden="true">'
-            f'<circle cx="46" cy="46" r="{r_o}" fill="none" stroke="var(--track)" stroke-width="6.5" stroke-dasharray="4 4"/>'
-            f'<circle cx="46" cy="46" r="{r_i}" fill="none" stroke="var(--track)" stroke-width="6.5" stroke-dasharray="4 4"/>'
-            '<text x="46" y="49" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700" class="num">--</text>'
+            f'<svg class="gauge-svg" viewBox="0 0 140 140" aria-hidden="true">'
+            f'<circle cx="70" cy="70" r="{r_o:.0f}" fill="none" stroke="var(--track)" stroke-width="10" stroke-dasharray="5 5"/>'
+            f'<circle cx="70" cy="70" r="{r_i:.0f}" fill="none" stroke="var(--track)" stroke-width="8" stroke-dasharray="5 5"/>'
+            '<text x="70" y="75" text-anchor="middle" fill="var(--muted)" font-size="22" font-weight="600" class="num">--</text>'
             "</svg>"
         )
 
     po = max(0.0, min(100.0, float(pct_outer if pct_outer is not None else pct_inner or 0.0)))
     off_o = c_o * (1.0 - po / 100.0)
+    stroke_o = f"url(#{grad_id})" if po >= 40.0 else ("var(--warn)" if po >= 15.0 else "var(--danger)")
+
     inner_svg = ""
     sub_svg = ""
     if pct_inner is not None:
         pi = max(0.0, min(100.0, float(pct_inner)))
         off_i = c_i * (1.0 - pi / 100.0)
+        stroke_i = f"url(#{grad_id})" if pi >= 40.0 else ("var(--warn)" if pi >= 15.0 else "var(--danger)")
         inner_svg = (
-            f'<circle cx="46" cy="46" r="{r_i}" fill="none" stroke="var(--track)" stroke-width="6.5"/>'
-            f'<circle cx="46" cy="46" r="{r_i}" fill="none" stroke="{color_inner}" stroke-width="6.5" '
-            f'stroke-linecap="round" stroke-dasharray="{c_i:.1f}" stroke-dashoffset="{off_i:.1f}" '
-            'transform="rotate(-90 46 46)"/>'
+            f'<circle cx="70" cy="70" r="{r_i:.0f}" fill="none" stroke="var(--track)" stroke-width="8"/>'
+            f'<circle class="gauge-arc" cx="70" cy="70" r="{r_i:.0f}" fill="none" stroke="{stroke_i}" stroke-width="8" '
+            f'stroke-linecap="round" stroke-dasharray="{c_i:.2f}" stroke-dashoffset="{off_i:.2f}" '
+            f'transform="rotate(-90 70 70)" opacity=".78" style="--circ:{c_i:.2f};--off:{off_i:.2f};"/>'
         )
-        sub_svg = f'<text x="46" y="58" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-weight="600" class="num">W {pi:.0f}%</text>'
+        sub_svg = (
+            f'<text x="70" y="89" text-anchor="middle" fill="var(--muted)" font-size="12" font-weight="500" class="num">'
+            f"W {pi:.0f}%</text>"
+        )
 
-    center_y = "44" if pct_inner is not None else "50"
+    center_y = "69" if pct_inner is not None else "78"
     return (
-        '<svg class="gauge-svg" viewBox="0 0 92 92" aria-hidden="true">'
-        f'<circle cx="46" cy="46" r="{r_o}" fill="none" stroke="var(--track)" stroke-width="6.5"/>'
-        f'<circle cx="46" cy="46" r="{r_o}" fill="none" stroke="{color_outer}" stroke-width="6.5" '
-        f'stroke-linecap="round" stroke-dasharray="{c_o:.1f}" stroke-dashoffset="{off_o:.1f}" '
-        'transform="rotate(-90 46 46)"/>'
+        f'<svg class="gauge-svg" viewBox="0 0 140 140" style="--glow:{glow};" aria-hidden="true">'
+        f"{defs}"
+        f'<circle cx="70" cy="70" r="{r_o:.0f}" fill="none" stroke="var(--track)" stroke-width="10"/>'
+        f'<circle class="gauge-arc" cx="70" cy="70" r="{r_o:.0f}" fill="none" stroke="{stroke_o}" stroke-width="10" '
+        f'stroke-linecap="round" stroke-dasharray="{c_o:.2f}" stroke-dashoffset="{off_o:.2f}" '
+        f'transform="rotate(-90 70 70)" style="--circ:{c_o:.2f};--off:{off_o:.2f};"/>'
         f"{inner_svg}"
-        f'<text x="46" y="{center_y}" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700" class="num">{po:.0f}%</text>'
+        f'<text x="70" y="{center_y}" text-anchor="middle" fill="var(--ink)" font-size="30" font-weight="600" letter-spacing="-0.03em" class="num">{po:.0f}%</text>'
         f"{sub_svg}"
         "</svg>"
     )
 
 
 def _ring_meter_svg(pct: float | None, color: str) -> str:
-    """Render a compact 58x58 luminous Liquid Glass SVG ring meter for external compute pools."""
-    r = 23.0
+    """Render a compact 44x44 luminous ring meter for widget cards."""
+    r = 18.0
     c = 2.0 * 3.14159265 * r
     if pct is None:
+        off_idle = c * 0.60
         return (
-            '<svg class="ring-svg" viewBox="0 0 58 58" aria-hidden="true">'
-            f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="var(--track)" stroke-width="5" stroke-dasharray="3.5 3.5"/>'
-            '<text x="29" y="33" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="700" class="num">24h</text>'
+            '<svg class="ring-svg" viewBox="0 0 44 44" aria-hidden="true">'
+            f'<circle cx="22" cy="22" r="{r:.0f}" fill="none" stroke="var(--track)" stroke-width="4"/>'
+            f'<circle cx="22" cy="22" r="{r:.0f}" fill="none" stroke="var(--purple)" stroke-width="4" '
+            f'stroke-linecap="round" stroke-dasharray="{c:.1f}" stroke-dashoffset="{off_idle:.1f}" transform="rotate(-90 22 22)"/>'
+            '<text x="22" y="26" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600" class="num">24h</text>'
             "</svg>"
         )
     p = max(0.0, min(100.0, float(pct)))
     off = c * (1.0 - p / 100.0)
     return (
-        '<svg class="ring-svg" viewBox="0 0 58 58" aria-hidden="true">'
-        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="var(--track)" stroke-width="5"/>'
-        f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="5" '
-        f'stroke-linecap="round" stroke-dasharray="{c:.1f}" stroke-dashoffset="{off:.1f}" '
-        'transform="rotate(-90 29 29)" style="filter:drop-shadow(0 0 5px color-mix(in oklch, currentColor 35%, transparent))"/>'
-        f'<text x="29" y="33" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="700" class="num">{p:.0f}%</text>'
+        '<svg class="ring-svg" viewBox="0 0 44 44" aria-hidden="true">'
+        f'<circle cx="22" cy="22" r="{r:.0f}" fill="none" stroke="var(--track)" stroke-width="4"/>'
+        f'<circle cx="22" cy="22" r="{r:.0f}" fill="none" stroke="{color}" stroke-width="4" '
+        f'stroke-linecap="round" stroke-dasharray="{c:.1f}" stroke-dashoffset="{off:.1f}" transform="rotate(-90 22 22)"/>'
+        f'<text x="22" y="26" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600" class="num">{p:.0f}%</text>'
         "</svg>"
     )
 
 
 _CSS_BLOCK = """
-  :root {
-    /* Apple Liquid Glass + local liquid-glass skill (225deg rim reflection: 0.8, zero thick white rings) */
-    --bg-light: #edf3f9;
-    --mesh-light:
-      radial-gradient(62% 52% at 10% 4%, oklch(0.87 0.085 225 / 0.58) 0%, transparent 66%),
-      radial-gradient(50% 48% at 92% 8%, oklch(0.90 0.075 168 / 0.50) 0%, transparent 64%),
-      radial-gradient(56% 52% at 52% 96%, oklch(0.89 0.065 268 / 0.42) 0%, transparent 68%),
-      linear-gradient(160deg, #f3f7fc 0%, #e8f0f8 52%, #edf2fa 100%);
-    --surface-light: rgba(255, 255, 255, 0.58);
-    --surface-2-light: rgba(255, 255, 255, 0.36);
-    --surface-solid-light: rgba(255, 255, 255, 0.82);
-    --hover-light: rgba(255, 255, 255, 0.78);
-    --ink-light: oklch(0.18 0.016 255);
-    --ink-soft-light: oklch(0.34 0.016 255);
-    --muted-light: oklch(0.47 0.016 255);
-    --line-light: rgba(18, 34, 58, 0.08);
-    --line-strong-light: rgba(18, 34, 58, 0.15);
-    --rim-hi-light: rgba(255, 255, 255, 0.86);
-    --rim-mid-light: rgba(255, 255, 255, 0.24);
-    --rim-back-light: rgba(160, 198, 235, 0.36);
-    --ok-light: oklch(0.50 0.155 164);
-    --ok-ink-light: #ffffff;
-    --ok-bg-light: oklch(0.54 0.15 164 / 0.14);
-    --warn-light: oklch(0.62 0.16 68);
-    --warn-bg-light: oklch(0.64 0.16 68 / 0.15);
-    --warn-ink-light: oklch(0.40 0.13 62);
-    --danger-light: oklch(0.55 0.19 25);
-    --danger-bg-light: oklch(0.55 0.19 25 / 0.14);
-    --danger-ink-light: oklch(0.44 0.16 25);
-    --info-light: oklch(0.52 0.15 242);
-    --info-bg-light: oklch(0.52 0.15 242 / 0.13);
-    --info-ink-light: oklch(0.40 0.13 242);
-    --muted-bg-light: rgba(22, 40, 68, 0.07);
-    --track-light: rgba(22, 40, 68, 0.09);
-    --header-light: rgba(255, 255, 255, 0.62);
-    --shadow-light: 0 14px 34px -18px rgba(16, 39, 64, 0.22), 0 2px 6px -2px rgba(16, 39, 64, 0.08);
+:root {
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --card: rgba(255, 255, 255, .55);
+  --card-hover: rgba(255, 255, 255, .68);
+  --hi: rgba(255, 255, 255, .95);
+  --hi-weak: rgba(255, 255, 255, .35);
+  --track: rgba(60, 60, 67, .12);
+  --hairline: rgba(60, 60, 67, .11);
+  --pill-bg: rgba(120, 120, 128, .12);
+  --pill-bg-hover: rgba(120, 120, 128, .20);
+  --code-bg: rgba(120, 120, 128, .10);
+  --shadow-card: 0 20px 40px -24px rgba(16, 30, 60, .28), 0 2px 6px -2px rgba(16, 30, 60, .12);
+  --shadow-card-hover: 0 24px 46px -22px rgba(16, 30, 60, .34), 0 4px 10px -2px rgba(16, 30, 60, .14);
+  --shadow-float: 0 18px 36px -14px rgba(16, 30, 60, .30);
+  --ok: #34C759;
+  --warn: #FF9F0A;
+  --danger: #FF3B30;
+  --info: #0A84FF;
+  --accent: #0A84FF;
+  --purple: #AF52DE;
+  --lg-fg: var(--ink);
+  --lg-selection-tint: rgba(255, 255, 255, .64);
+  --dialog-bg: rgba(248, 250, 255, .88);
+  --input-bg: rgba(255, 255, 255, .68);
+  --wallpaper-base: #eef4fa;
+  --wallpaper-grad:
+    radial-gradient(62% 58% at 14% 12%, #dceaf7 0%, transparent 70%),
+    radial-gradient(56% 52% at 86% 14%, #f7f5f1 0%, transparent 68%),
+    radial-gradient(58% 60% at 78% 84%, #e5def7 0%, transparent 70%),
+    radial-gradient(54% 56% at 18% 82%, #d8f1ea 0%, transparent 68%),
+    linear-gradient(155deg, #eef4fa 0%, #f6f4f0 48%, #e8eff8 100%);
+}
 
-    --bg-dark: #0a101d;
-    --mesh-dark:
-      radial-gradient(58% 48% at 12% 6%, oklch(0.32 0.10 245 / 0.52) 0%, transparent 65%),
-      radial-gradient(50% 46% at 88% 10%, oklch(0.30 0.09 182 / 0.42) 0%, transparent 62%),
-      radial-gradient(56% 52% at 50% 96%, oklch(0.28 0.09 282 / 0.38) 0%, transparent 68%),
-      linear-gradient(160deg, #0b1120 0%, #091322 52%, #0c101d 100%);
-    --surface-dark: rgba(22, 32, 52, 0.46);
-    --surface-2-dark: rgba(14, 22, 38, 0.44);
-    --surface-solid-dark: rgba(18, 27, 45, 0.84);
-    --hover-dark: rgba(38, 54, 84, 0.56);
-    --ink-dark: oklch(0.96 0.006 250);
-    --ink-soft-dark: oklch(0.84 0.010 250);
-    --muted-dark: oklch(0.68 0.014 250);
-    --line-dark: rgba(255, 255, 255, 0.085);
-    --line-strong-dark: rgba(255, 255, 255, 0.16);
-    --rim-hi-dark: rgba(255, 255, 255, 0.42);
-    --rim-mid-dark: rgba(255, 255, 255, 0.09);
-    --rim-back-dark: rgba(130, 196, 255, 0.18);
-    --ok-dark: oklch(0.75 0.15 166);
-    --ok-ink-dark: oklch(0.14 0.03 166);
-    --ok-bg-dark: oklch(0.75 0.15 166 / 0.16);
-    --warn-dark: oklch(0.80 0.15 78);
-    --warn-bg-dark: oklch(0.80 0.15 78 / 0.16);
-    --warn-ink-dark: oklch(0.88 0.11 82);
-    --danger-dark: oklch(0.70 0.18 22);
-    --danger-bg-dark: oklch(0.70 0.18 22 / 0.16);
-    --danger-ink-dark: oklch(0.84 0.12 22);
-    --info-dark: oklch(0.74 0.14 238);
-    --info-bg-dark: oklch(0.74 0.14 238 / 0.16);
-    --info-ink-dark: oklch(0.84 0.10 238);
-    --muted-bg-dark: rgba(255, 255, 255, 0.08);
-    --track-dark: rgba(255, 255, 255, 0.10);
-    --header-dark: rgba(16, 24, 40, 0.56);
-    --shadow-dark: 0 18px 42px -16px rgba(0, 0, 0, 0.56), 0 2px 8px -2px rgba(0, 0, 0, 0.34);
+[data-theme="dark"] {
+  --ink: #f5f5f7;
+  --muted: #98989d;
+  --card: rgba(28, 32, 46, .46);
+  --card-hover: rgba(36, 41, 58, .58);
+  --hi: rgba(255, 255, 255, .28);
+  --hi-weak: rgba(255, 255, 255, .08);
+  --track: rgba(235, 235, 245, .12);
+  --hairline: rgba(235, 235, 245, .10);
+  --pill-bg: rgba(255, 255, 255, .09);
+  --pill-bg-hover: rgba(255, 255, 255, .16);
+  --code-bg: rgba(255, 255, 255, .08);
+  --shadow-card: 0 22px 46px -22px rgba(0, 0, 0, .68), 0 2px 8px -2px rgba(0, 0, 0, .42);
+  --shadow-card-hover: 0 28px 54px -20px rgba(0, 0, 0, .78), 0 6px 14px -2px rgba(0, 0, 0, .50);
+  --shadow-float: 0 20px 44px -12px rgba(0, 0, 0, .72);
+  --ok: #30D158;
+  --warn: #FF9F0A;
+  --danger: #FF453A;
+  --info: #409CFF;
+  --accent: #409CFF;
+  --purple: #BF5AF2;
+  --lg-fg: var(--ink);
+  --lg-selection-tint: rgba(255, 255, 255, .16);
+  --dialog-bg: rgba(26, 30, 44, .86);
+  --input-bg: rgba(255, 255, 255, .07);
+  --wallpaper-base: #0a1020;
+  --wallpaper-grad:
+    radial-gradient(58% 54% at 15% 15%, #0f3a46 0%, transparent 70%),
+    radial-gradient(60% 56% at 84% 18%, #1b1f4a 0%, transparent 70%),
+    radial-gradient(52% 52% at 72% 82%, rgba(120, 32, 92, .34) 0%, transparent 68%),
+    radial-gradient(54% 58% at 22% 84%, #0d2b3e 0%, transparent 70%),
+    linear-gradient(155deg, #0a1020 0%, #0c1428 52%, #111834 100%);
+}
 
-    --bg: var(--bg-light);
-    --mesh: var(--mesh-light);
-    --surface: var(--surface-light);
-    --surface-2: var(--surface-2-light);
-    --surface-solid: var(--surface-solid-light);
-    --hover: var(--hover-light);
-    --ink: var(--ink-light);
-    --ink-soft: var(--ink-soft-light);
-    --muted: var(--muted-light);
-    --line: var(--line-light);
-    --line-strong: var(--line-strong-light);
-    --rim-hi: var(--rim-hi-light);
-    --rim-mid: var(--rim-mid-light);
-    --rim-back: var(--rim-back-light);
-    --ok: var(--ok-light);
-    --ok-ink: var(--ok-ink-light);
-    --ok-bg: var(--ok-bg-light);
-    --warn: var(--warn-light);
-    --warn-bg: var(--warn-bg-light);
-    --warn-ink: var(--warn-ink-light);
-    --danger: var(--danger-light);
-    --danger-bg: var(--danger-bg-light);
-    --danger-ink: var(--danger-ink-light);
-    --info: var(--info-light);
-    --info-bg: var(--info-bg-light);
-    --info-ink: var(--info-ink-light);
-    --muted-bg: var(--muted-bg-light);
-    --track: var(--track-light);
-    --header-bg: var(--header-light);
-    --shadow: var(--shadow-light);
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #f5f5f7;
+    --muted: #98989d;
+    --card: rgba(28, 32, 46, .46);
+    --card-hover: rgba(36, 41, 58, .58);
+    --hi: rgba(255, 255, 255, .28);
+    --hi-weak: rgba(255, 255, 255, .08);
+    --track: rgba(235, 235, 245, .12);
+    --hairline: rgba(235, 235, 245, .10);
+    --pill-bg: rgba(255, 255, 255, .09);
+    --pill-bg-hover: rgba(255, 255, 255, .16);
+    --code-bg: rgba(255, 255, 255, .08);
+    --shadow-card: 0 22px 46px -22px rgba(0, 0, 0, .68), 0 2px 8px -2px rgba(0, 0, 0, .42);
+    --shadow-card-hover: 0 28px 54px -20px rgba(0, 0, 0, .78), 0 6px 14px -2px rgba(0, 0, 0, .50);
+    --shadow-float: 0 20px 44px -12px rgba(0, 0, 0, .72);
+    --ok: #30D158;
+    --warn: #FF9F0A;
+    --danger: #FF453A;
+    --info: #409CFF;
+    --accent: #409CFF;
+    --purple: #BF5AF2;
+    --lg-fg: var(--ink);
+    --lg-selection-tint: rgba(255, 255, 255, .16);
+    --dialog-bg: rgba(26, 30, 44, .86);
+    --input-bg: rgba(255, 255, 255, .07);
+    --wallpaper-base: #0a1020;
+    --wallpaper-grad:
+      radial-gradient(58% 54% at 15% 15%, #0f3a46 0%, transparent 70%),
+      radial-gradient(60% 56% at 84% 18%, #1b1f4a 0%, transparent 70%),
+      radial-gradient(52% 52% at 72% 82%, rgba(120, 32, 92, .34) 0%, transparent 68%),
+      radial-gradient(54% 58% at 22% 84%, #0d2b3e 0%, transparent 70%),
+      linear-gradient(155deg, #0a1020 0%, #0c1428 52%, #111834 100%);
+  }
+}
 
-    color-scheme: light dark;
-    accent-color: var(--ok);
-    scrollbar-color: var(--line-strong) transparent;
-  }
+*, *::before, *::after { box-sizing: border-box; }
 
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
-  :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+html {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--wallpaper-base);
+}
 
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: var(--bg-dark); --mesh: var(--mesh-dark);
-      --surface: var(--surface-dark); --surface-2: var(--surface-2-dark); --surface-solid: var(--surface-solid-dark);
-      --hover: var(--hover-dark); --ink: var(--ink-dark); --ink-soft: var(--ink-soft-dark);
-      --muted: var(--muted-dark); --line: var(--line-dark); --line-strong: var(--line-strong-dark);
-      --rim-hi: var(--rim-hi-dark); --rim-mid: var(--rim-mid-dark); --rim-back: var(--rim-back-dark);
-      --ok: var(--ok-dark); --ok-ink: var(--ok-ink-dark); --ok-bg: var(--ok-bg-dark);
-      --warn: var(--warn-dark); --warn-bg: var(--warn-bg-dark); --warn-ink: var(--warn-ink-dark);
-      --danger: var(--danger-dark); --danger-bg: var(--danger-bg-dark); --danger-ink: var(--danger-ink-dark);
-      --info: var(--info-dark); --info-bg: var(--info-bg-dark); --info-ink: var(--info-ink-dark);
-      --muted-bg: var(--muted-bg-dark); --track: var(--track-dark); --header-bg: var(--header-dark);
-      --shadow: var(--shadow-dark);
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: var(--bg-dark); --mesh: var(--mesh-dark);
-    --surface: var(--surface-dark); --surface-2: var(--surface-2-dark); --surface-solid: var(--surface-solid-dark);
-    --hover: var(--hover-dark); --ink: var(--ink-dark); --ink-soft: var(--ink-soft-dark);
-    --muted: var(--muted-dark); --line: var(--line-dark); --line-strong: var(--line-strong-dark);
-    --rim-hi: var(--rim-hi-dark); --rim-mid: var(--rim-mid-dark); --rim-back: var(--rim-back-dark);
-    --ok: var(--ok-dark); --ok-ink: var(--ok-ink-dark); --ok-bg: var(--ok-bg-dark);
-    --warn: var(--warn-dark); --warn-bg: var(--warn-bg-dark); --warn-ink: var(--warn-ink-dark);
-    --danger: var(--danger-dark); --danger-bg: var(--danger-bg-dark); --danger-ink: var(--danger-ink-dark);
-    --info: var(--info-dark); --info-bg: var(--info-bg-dark); --info-ink: var(--info-ink-dark);
-    --muted-bg: var(--muted-bg-dark); --track: var(--track-dark); --header-bg: var(--header-dark);
-    --shadow: var(--shadow-dark);
-  }
-  :root[data-theme="light"] {
-    --bg: var(--bg-light); --mesh: var(--mesh-light);
-    --surface: var(--surface-light); --surface-2: var(--surface-2-light); --surface-solid: var(--surface-solid-light);
-    --hover: var(--hover-light); --ink: var(--ink-light); --ink-soft: var(--ink-soft-light);
-    --muted: var(--muted-light); --line: var(--line-light); --line-strong: var(--line-strong-light);
-    --rim-hi: var(--rim-hi-light); --rim-mid: var(--rim-mid-light); --rim-back: var(--rim-back-light);
-    --ok: var(--ok-light); --ok-ink: var(--ok-ink-light); --ok-bg: var(--ok-bg-light);
-    --warn: var(--warn-light); --warn-bg: var(--warn-bg-light); --warn-ink: var(--warn-ink-light);
-    --danger: var(--danger-light); --danger-bg: var(--danger-bg-light); --danger-ink: var(--danger-ink-light);
-    --info: var(--info-light); --info-bg: var(--info-bg-light); --info-ink: var(--info-ink-light);
-    --muted-bg: var(--muted-bg-light); --track: var(--track-light); --header-bg: var(--header-light);
-    --shadow: var(--shadow-light);
-  }
+body {
+  margin: 0;
+  padding: 12px 0 0;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
-  @supports not (scrollbar-color: auto) {
-    *::-webkit-scrollbar { width: 10px; height: 10px; }
-    *::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
-    *::-webkit-scrollbar-track { background: transparent; }
-  }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--wallpaper-grad);
+  pointer-events: none;
+}
 
-  *, *::before, *::after { box-sizing: border-box; }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    position: relative;
-  }
-  /* Fixed ambient optical mesh so Liquid Glass surfaces refract real depth */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--mesh);
-  }
-  code, .num {
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-  code {
-    background: var(--track);
-    padding: 2px 7px;
-    border-radius: 7px;
-    font-size: 12px;
-  }
-  svg.ico {
-    width: 15px;
-    height: 15px;
-    flex-shrink: 0;
-    display: inline-block;
-    vertical-align: middle;
-  }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+button, input, a { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.ico { width: 18px; height: 18px; flex-shrink: 0; }
 
-  /* Theme icon visibility driven purely by color-scheme CSS */
-  .theme-ico-sun { display: none; }
-  .theme-ico-moon { display: inline-block; }
-  @media (prefers-color-scheme: dark) {
-    :root:not(:has(> head > meta[name="color-scheme"][content="light"])):not([data-theme="light"]) .theme-ico-sun { display: inline-block; }
-    :root:not(:has(> head > meta[name="color-scheme"][content="light"])):not([data-theme="light"]) .theme-ico-moon { display: none; }
-  }
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-ico-sun,
-  :root[data-theme="dark"] .theme-ico-sun { display: inline-block; }
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-ico-moon,
-  :root[data-theme="dark"] .theme-ico-moon { display: none; }
+:focus-visible,
+.lg-surface:focus-visible,
+.lg-content button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 
-  /* Floating Liquid Glass Pill Topbar (enhanced by native liquid-glass runtime) */
-  .topbar {
-    position: sticky;
-    top: 12px;
-    z-index: 40;
-    max-width: 1276px;
-    margin: 12px auto 0;
-    height: 54px;
-    border-radius: 20px;
-    background: var(--header-bg);
-    backdrop-filter: blur(28px) saturate(190%);
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
-    box-shadow: var(--shadow);
-  }
-  .topbar:not(.lg-surface)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    pointer-events: none;
-    background: linear-gradient(135deg, var(--rim-hi) 0%, var(--rim-mid) 30%, transparent 58%, var(--rim-back) 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-  }
-  .topbar.lg-surface {
-    background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .lg-press-wrap { display: inline-flex; align-items: center; }
-  .lg-lang-seg {
-    width: 96px;
-    height: 32px;
-    align-items: center;
-  }
-  .lg-lang-seg [data-value] {
-    min-height: 24px;
-    font-size: 11.5px;
-    font-weight: 600;
-    padding: 0 8px;
-    color: var(--ink);
-  }
-  .topbar-inner {
-    max-width: 1320px;
-    height: 100%;
-    margin: 0 auto;
-    padding: 0 22px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .brand-mark {
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
-    flex-shrink: 0;
-    background: var(--ok);
-    color: var(--ok-ink);
-    display: grid;
-    place-items: center;
-  }
-  .brand h1 {
-    margin: 0;
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .runtime-pill {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: var(--ok-bg);
-    color: var(--ok);
-    white-space: nowrap;
-  }
-  .toolbar { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.lg-surface,
+.lg-surface[data-lg-theme="dark"] {
+  --lg-fg: var(--ink);
+  color: var(--ink);
+}
 
-  .btn {
-    padding: 6px 12px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    backdrop-filter: blur(12px) saturate(160%);
-    -webkit-backdrop-filter: blur(12px) saturate(160%);
-    box-shadow: inset 0 1px 0 var(--rim-mid);
-    color: var(--ink);
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 12px;
-    text-decoration: none;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    transition: background-color .16s ease, border-color .16s ease, transform .14s cubic-bezier(.2,.8,.2,1);
-  }
-  .btn:hover { background: var(--hover); border-color: var(--line-strong); }
-  .btn:active { transform: scale(0.975); }
-  .btn:disabled { opacity: .58; cursor: wait; }
-  .btn.primary { background: var(--ok); color: var(--ok-ink); border-color: transparent; font-weight: 700; box-shadow: 0 4px 14px -4px var(--ok); }
-  .btn.primary:hover { filter: brightness(1.06); }
-  .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink-soft); box-shadow: none; }
-  .btn.xs { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
-  @media (prefers-reduced-motion: reduce) {
-    .btn, .model-chip, .vb-tile { transition: none !important; }
-    .btn:active { transform: none !important; }
-  }
-  @keyframes spinOnce { to { transform: rotate(360deg); } }
-  .spinning { animation: spinOnce .55s linear; }
+#wakeGlass,
+#wakeGlass[data-lg-profile],
+#wakeGlass[data-lg-theme="dark"] {
+  --lg-fg: #ffffff;
+  --lg-tint: rgba(10, 132, 255, .64);
+  color: #ffffff;
+}
 
-  .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 22px 36px; }
+/* Topbar */
+.topbar {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
+  width: min(1240px, calc(100% - 32px));
+  height: 60px;
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: 30px;
+}
 
-  .banner {
-    padding: 10px 14px;
-    border-radius: 12px;
-    margin-bottom: 14px;
-    font-weight: 600;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid var(--line);
-  }
-  .banner.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
-  .banner.err { background: var(--danger-bg); color: var(--danger-ink); border-color: var(--danger); }
+html:not(.lg-on) .topbar {
+  background: var(--card);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--hi-weak);
+}
 
-  /* Status Pills (zero emoji dots; single CSS indicator) */
-  .source-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-weight: 600;
-    white-space: normal;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .source-badge::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: currentColor;
-    flex-shrink: 0;
-  }
-  .source-badge.live { background: var(--ok-bg); color: var(--ok); }
-  .source-badge.local { background: var(--info-bg); color: var(--info-ink); }
-  .source-badge.stale { background: var(--warn-bg); color: var(--warn-ink); }
-  .source-badge.warn { background: var(--danger-bg); color: var(--danger-ink); }
-  .source-badge.muted { background: var(--muted-bg); color: var(--muted); }
+.topbar-inner {
+  height: 44px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+}
 
-  /* Liquid Glass Observatory Plates (225deg 1px specular rim, zero thick white border) */
-  .vb-card {
-    position: relative;
-    background: var(--surface);
-    backdrop-filter: blur(26px) saturate(185%);
-    -webkit-backdrop-filter: blur(26px) saturate(185%);
-    border-radius: 22px;
-    box-shadow: var(--shadow);
-    padding: 20px 22px;
-    min-width: 0;
-  }
-  .vb-card::before,
-  .vb-tile::before,
-  details.mwg-acc::before,
-  .task-card::before,
-  dialog::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    pointer-events: none;
-    background: linear-gradient(135deg, var(--rim-hi) 0%, var(--rim-mid) 28%, transparent 56%, var(--rim-back) 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-  }
-  .plate-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
-  }
-  .plate-title {
-    margin: 0;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--ink-soft);
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .count-pill {
-    font-size: 11px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--track);
-    color: var(--ink);
-  }
-  .count-pill.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #34C759 0%, #0A84FF 100%);
+  box-shadow: 0 0 10px rgba(10, 132, 255, .45);
+}
+.brand-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.015em; white-space: nowrap; }
 
-  /* Hero 2-Column Row */
-  .vb-hero {
-    display: grid;
-    grid-template-columns: 1.35fr 1fr;
-    gap: 14px;
-    margin-bottom: 14px;
-  }
-  .vb-gauges {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .gauge-panel {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    min-width: 0;
-  }
-  .gauge-svg { width: 92px; height: 92px; flex-shrink: 0; }
-  .gauge-info { min-width: 0; flex: 1; }
-  .gauge-name { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
-  .quota-windows { display: flex; flex-direction: column; gap: 5px; }
-  .quota-win { font-size: 11.5px; line-height: 1.35; }
-  .quota-win-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .quota-win-lbl { color: var(--ink-soft); font-weight: 600; }
-  .quota-win-val { font-weight: 700; color: var(--ink); }
-  .quota-win-sub { font-size: 11px; color: var(--muted); }
-  .gauge-kicker { font-size: 11px; color: var(--muted); margin-top: 5px; overflow-wrap: anywhere; }
+.nav-seg { width: min(376px, 100%); height: 44px; justify-self: center; }
+.nav-seg.lg-segmented [data-value] {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  color: var(--ink);
+}
 
-  .verdict-plate {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 14px;
-  }
-  .roi-stat {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ok);
-  }
-  .verdict-headline {
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 1.35;
-    margin: 0 0 6px;
-  }
-  .verdict-reason { font-size: 12.5px; color: var(--muted); margin: 0; }
-  .verdict-foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .model-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-  .model-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: var(--ink);
-    font-size: 12px;
-    cursor: pointer;
-    transition: background-color .15s ease, transform .14s ease;
-  }
-  .model-chip:hover { background: var(--hover); }
-  .chip-lbl { color: var(--muted); font-weight: 600; }
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
 
-  /* Visual-First Waterline Strip + Luminous Ring Tiles + Compact Wheel Pills */
-  .waterline-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    padding: 12px 16px;
-    margin-bottom: 14px;
-  }
-  .wl-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 150px;
-    min-width: 140px;
-  }
-  .wl-lbl { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
-  .wl-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--track); overflow: hidden; min-width: 56px; }
-  .wl-bar > div { height: 100%; border-radius: 999px; transition: width .35s ease; }
-  .wl-pct { font-size: 12px; font-weight: 700; color: var(--ink); width: 38px; text-align: right; }
+.toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.lg-press-wrap { display: inline-flex; align-items: center; justify-content: center; }
 
-  .vb-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 14px;
-    margin-bottom: 14px;
-  }
-  .vb-tile {
-    position: relative;
-    background: var(--surface);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border-radius: 20px;
-    box-shadow: var(--shadow);
-    padding: 15px 16px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 10px;
-    transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease;
-  }
-  .vb-tile:hover { transform: translateY(-2px); background: var(--hover); }
-  .vb-tile > div { min-width: 0; }
-  .vb-tile.tone-warn { box-shadow: 0 0 0 1px var(--danger), var(--shadow); }
-  .tile-viz-row { display: flex; align-items: center; gap: 13px; min-width: 0; }
-  .ring-svg { width: 58px; height: 58px; flex-shrink: 0; }
-  .tile-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
-  }
-  .tile-title { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile-metric { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 2px; line-height: 1.2; }
-  .tile-detail { font-size: 12px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
-  .tile-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+.icon-btn:hover { background: var(--pill-bg); }
+.icon-btn[data-active="1"] { background: var(--pill-bg); color: var(--accent); }
 
-  .pending-strip {
-    margin-bottom: 14px;
-  }
-  .pending-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
-  .pending-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    font-size: 12px;
-    color: var(--ink-soft);
-  }
-  .roi-meter { display: flex; align-items: center; gap: 8px; }
-  .roi-bar { width: 72px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
-  .roi-bar > div { height: 100%; border-radius: 999px; background: var(--ok); }
+@keyframes spinOnce {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+svg.spinning { animation: spinOnce 650ms cubic-bezier(.25, .8, .25, 1) infinite; }
 
-  .wheel-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .wheel-pill {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px;
-    border-radius: 14px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    min-width: 0;
-  }
-  .wheel-pill-name { font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lang-seg { width: 86px; height: 40px; }
+.lang-seg.lg-segmented [data-value] {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  color: var(--ink);
+}
 
-  /* Bottom 2-Column Split */
-  .vb-bottom {
-    display: grid;
-    grid-template-columns: 1.25fr 1fr;
-    gap: 14px;
-    margin-bottom: 18px;
-  }
-  .adv-list { display: flex; flex-direction: column; gap: 10px; }
-  .adv-row {
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-  }
-  .adv-row:last-child { border-bottom: none; padding-bottom: 0; }
-  .adv-title { font-size: 13px; font-weight: 700; margin: 4px 0 2px; }
-  .adv-action { font-size: 12px; color: var(--muted); }
-  .adv-cmds { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .inline-link { color: var(--info-ink); text-decoration: none; font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
-  .inline-link:hover { text-decoration: underline; }
+html:not(.lg-on) .lg-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  border: 1px solid var(--hi-weak);
+}
+html:not(.lg-on) .lg-segmented [data-value] { flex: 1; border: 0; background: transparent; border-radius: 999px; color: var(--ink); }
+html:not(.lg-on) .lg-segmented [data-value][aria-pressed="true"] { background: var(--lg-selection-tint); font-weight: 600; }
 
-  .stack-list { display: flex; flex-direction: column; gap: 10px; }
-  .stack-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 10px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .stack-row:last-child { border-bottom: none; padding-bottom: 0; }
-  .stack-name { font-size: 13px; font-weight: 700; color: var(--ink); }
-  .stack-detail { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.ico-sun { display: none; }
+.ico-moon { display: block; }
+[data-theme="dark"] .ico-sun { display: block; }
+[data-theme="dark"] .ico-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ico-sun { display: block; }
+  :root:not([data-theme="light"]) .ico-moon { display: none; }
+}
 
-  /* Governance & Accordions */
-  .gate-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-  .gate-label { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
-  .task-card {
-    position: relative;
-    background: var(--surface);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border-radius: 20px;
-    box-shadow: 0 0 0 1px var(--warn), var(--shadow);
-    padding: 16px 18px;
-    margin-bottom: 14px;
-  }
-  .task-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
-  .meta { font-size: 12px; color: var(--muted); margin: 4px 0 10px; overflow-wrap: anywhere; }
-  pre {
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    padding: 11px 13px;
-    border-radius: 12px;
-    font-size: 12px;
-    overflow: auto;
-    max-height: 220px;
-    color: var(--ink-soft);
-  }
-  .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
-  .revise-form { display: flex; gap: 6px; flex: 1; min-width: 220px; }
-  input[type=text], input[type=number], input[type=password] {
-    width: 100%;
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong);
-    border-radius: 12px;
-    background: var(--surface-2);
-    color: var(--ink);
-    font-size: 13px;
-  }
+/* Main & Views */
+.wrap { width: min(1240px, calc(100% - 32px)); margin: 16px auto 18px; }
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+}
+.banner.ok { color: var(--ok); }
+.banner.err { color: var(--danger); }
 
-  /* Modern Web Guidance: Semantic Accordion (<details>) */
-  details.mwg-acc {
-    position: relative;
-    background: var(--surface);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border-radius: 18px;
-    box-shadow: var(--shadow);
-    margin-bottom: 12px;
-  }
-  details.mwg-acc > summary {
-    list-style: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 11px 15px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink-soft);
-  }
-  details.mwg-acc > summary::-webkit-details-marker { display: none; }
-  details.mwg-acc > summary .sum-left {
-    display: flex;
-    align-items: center;
-    gap: 0.55ch;
-  }
-  details.mwg-acc > summary .sum-left::before {
-    content: "";
-    inline-size: 1em;
-    block-size: 1em;
-    flex-shrink: 0;
-    background-color: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat center / contain;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat center / contain;
-    rotate: -90deg;
-  }
-  details.mwg-acc[open] > summary .sum-left::before { rotate: 0deg; }
-  details.mwg-acc::details-content {
-    interpolate-size: allow-keywords;
-    overflow: clip;
-    contain: layout;
-  }
-  details.mwg-acc:not([open])::details-content { block-size: 0; }
-  @media (prefers-reduced-motion: no-preference) {
-    details.mwg-acc > summary .sum-left::before { transition: rotate 0.2s; }
-    details.mwg-acc::details-content {
-      transition: block-size 0.28s ease-in-out, content-visibility 0.28s ease-in-out;
-      transition-behavior: allow-discrete;
-    }
-  }
-  .acc-body { padding: 0 15px 14px; }
+.view { display: none; }
+.view.is-active { display: block; animation: viewEnter 220ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes viewEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
-  /* Modern Web Guidance: Container-Responsive Table */
-  .table-wrap {
-    overflow: auto;
-    max-inline-size: 100%;
-    max-block-size: 360px;
-    container-type: inline-size;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-  }
-  table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-size: 12.5px;
-    margin: 0;
-  }
-  thead {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-  }
-  thead th {
-    background: var(--surface-2);
-    color: var(--ink-soft);
-    font-weight: 600;
-    text-align: left;
-    padding: 8px 11px;
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  td, tbody th {
-    padding: 8px 11px;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    vertical-align: top;
-  }
-  tbody th { font-weight: 600; color: var(--ink); background: var(--surface); }
-  tbody tr:last-child td, tbody tr:last-child th { border-bottom: none; }
-  @container (width < 560px) {
-    table, thead, tbody, tr, th, td { display: block; }
-    thead { display: none; }
-    tbody tr {
-      margin-block-end: 10px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--surface);
-    }
-    tbody th {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 2;
-      background: var(--surface-2);
-      border-bottom: 1px solid var(--line);
-    }
-    td::before {
-      content: attr(data-col) ": ";
-      font-weight: 600;
-      color: var(--muted);
-    }
-  }
+/* Cards */
+.card {
+  position: relative;
+  border-radius: 26px;
+  padding: 20px;
+  background: var(--card);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  backdrop-filter: blur(32px) saturate(200%);
+  box-shadow: var(--shadow-card);
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), box-shadow 200ms ease, background-color 200ms ease;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--hi) 0%, transparent 40%, transparent 65%, var(--hi-weak) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.card.widget:hover, .card.ticket:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  background: var(--card-hover);
+}
 
-  .cockpit-footer {
-    max-width: 1320px;
-    margin: 16px auto 0;
-    padding: 14px 4px 0;
-    border-top: 1px solid var(--line);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    font-size: 11.5px;
-    color: var(--muted);
-  }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.card-kicker { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.card-title { margin: 0; font-size: 15px; font-weight: 600; }
 
-  /* Light-Dismiss Liquid Glass Modal Dialog */
-  dialog {
-    position: fixed;
-    border: none;
-    border-radius: 24px;
-    max-width: 640px;
-    width: 92%;
-    padding: 22px 24px;
-    background: var(--surface-solid);
-    backdrop-filter: blur(32px) saturate(195%);
-    -webkit-backdrop-filter: blur(32px) saturate(195%);
-    color: var(--ink);
-    box-shadow: 0 28px 70px -12px rgba(0, 0, 0, 0.45);
-  }
-  dialog::backdrop {
-    background: rgba(8, 14, 28, 0.42);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-  .dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
-  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin: 14px 0; }
-  .form-grid .full { grid-column: 1 / -1; }
-  .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--ink-soft); }
-  .presets { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
-  .notify-row { display: flex; gap: 8px; align-items: center; }
+.status-pill, .source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.source-badge.live { color: var(--ok); }
+.source-badge.warn, .source-badge.stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.source-badge.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.source-badge.muted, .source-badge.local { color: var(--muted); }
 
-  .toast {
-    position: fixed;
-    right: 20px;
-    bottom: 20px;
-    z-index: 90;
-    max-width: 440px;
-    padding: 11px 16px;
-    border-radius: 16px;
-    font-size: 12.5px;
-    font-weight: 600;
-    background: var(--surface-solid);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    color: var(--ink);
-    border: 1px solid var(--line-strong);
-    box-shadow: var(--shadow);
-    display: none;
-  }
-  .toast.show { display: block; }
-  .toast.ok { border-color: var(--ok); color: var(--ok); }
-  .toast.err { border-color: var(--danger); color: var(--danger-ink); }
+.dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 65%, transparent); }
+.dot.info { background: var(--info); }
+.dot.warn { background: var(--warn); }
+.dot.danger { background: var(--danger); }
+.dot.off { background: transparent; border: 1.5px solid var(--muted); }
 
-  /* Maturity-Gated Star Push Card (no topbar button; Spatial Observatory frosted card) */
-  @keyframes starSlideIn {
-    from { opacity: 0; transform: translateY(-10px) scale(.97); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes starBadgePulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.14) rotate(-6deg); }
-  }
-  .star-prompt {
-    position: fixed;
-    top:62px;
-    right: 20px;
-    z-index: 95;
-    width: min(388px, calc(100vw - 32px));
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--warn);
-    border-radius: 16px;
-    padding: 15px 17px;
-    box-shadow: var(--shadow);
-    display: none;
-  }
-  .star-prompt.show { display: block; animation: starSlideIn .26s cubic-bezier(.16,1,.3,1); }
-  .star-prompt.show .star-badge-icon { animation: starBadgePulse .9s ease 1; }
-  .star-prompt.is-thanks { border-color: var(--ok); }
-  .star-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
-  .star-title-wrap { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 1.35; }
-  .star-badge-icon {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    background: var(--warn-bg);
-    color: var(--warn-ink);
-  }
-  .star-prompt.is-thanks .star-badge-icon { background: var(--ok-bg); color: var(--ok); }
-  .star-close {
-    background: transparent;
-    border: none;
-    color: var(--muted);
-    cursor: pointer;
-    padding: 2px;
-    border-radius: 6px;
-    display: inline-flex;
-  }
-  .star-close:hover { color: var(--ink); background: var(--track); }
-  .star-desc { font-size: 12px; color: var(--muted); line-height: 1.45; margin-bottom: 11px; }
-  .star-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .btn.star-cta { background: var(--warn); color: oklch(0.16 0.03 70); border-color: transparent; font-weight: 700; }
-  .btn.star-cta:hover { filter: brightness(1.07); }
+/* Hero Bento */
+.hero { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: stretch; }
+.gauges-card { display: flex; flex-direction: column; justify-content: space-between; }
+.gauges-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.gauge-unit { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gauge-svg { width: 140px; height: 140px; overflow: visible; }
+.gauge-arc { stroke-dashoffset: var(--off); animation: arcReveal 900ms cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes arcReveal {
+  from { stroke-dashoffset: var(--circ); }
+  to { stroke-dashoffset: var(--off); }
+}
+[data-theme="dark"] .gauge-arc { filter: drop-shadow(0 0 8px var(--glow, rgba(10, 132, 255, .35))); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gauge-arc { filter: drop-shadow(0 0 8px var(--glow, rgba(10, 132, 255, .35))); }
+}
 
-  .update-prompt {
-    position: fixed;
-    top:62px;
-    right: 20px;
-    z-index: 96;
-    width: min(400px, calc(100vw - 32px));
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--info);
-    border-radius: 16px;
-    padding: 15px 17px;
-    box-shadow: var(--shadow);
-    display: none;
-  }
-  .update-prompt.show { display: block; animation: starSlideIn .26s cubic-bezier(.16,1,.3,1); }
-  .update-badge-icon {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    background: var(--info-bg);
-    color: var(--info-ink);
-  }
-  .update-ver-pill {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--info-bg);
-    color: var(--info-ink);
-    white-space: nowrap;
-  }
-  .btn.update-cta { background: var(--info); color: var(--ok-ink); border-color: transparent; font-weight: 700; }
-  .btn.update-cta:hover { filter: brightness(1.07); }
-  .footer-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gauge-meta { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; max-width: 220px; }
+.gauge-model { font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-align: center; }
+.quota-windows { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.quota-win {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  font-size: 12px;
+}
+.quota-win-lbl { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quota-win-val { font-weight: 600; flex-shrink: 0; }
 
-  @media (max-width: 1120px) {
-    .vb-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Verdict + ROI Card */
+.verdict-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.verdict-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.verdict-headline { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.24; letter-spacing: -.02em; }
+.verdict-reason { margin: 0; font-size: 13px; color: var(--muted); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pill-bg);
+  font-size: 12px;
+  transition: background-color 150ms ease;
+}
+.model-chip:hover { background: var(--pill-bg-hover); }
+.model-chip .chip-lbl { color: var(--muted); }
+.model-chip code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 500; }
+.model-chip .ico { width: 14px; height: 14px; color: var(--muted); }
+
+.roi-block { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.roi-numbers { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.roi-main { font-size: 30px; font-weight: 600; line-height: 1.05; letter-spacing: -.025em; }
+.roi-cost { font-size: 15px; color: var(--muted); margin-left: 4px; }
+.roi-mult { font-size: 22px; font-weight: 600; color: var(--ok); }
+.energy-track { position: relative; height: 10px; border-radius: 999px; background: var(--track); overflow: visible; }
+.energy-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34C759 0%, #5CE6B0 100%); box-shadow: 0 0 10px rgba(52, 199, 89, .32); }
+.energy-tick { position: absolute; left: 33.33%; top: -3px; bottom: -3px; width: 2px; border-radius: 2px; background: var(--ink); opacity: .35; }
+.energy-tick-lbl { position: absolute; left: 33.33%; top: 13px; transform: translateX(-50%); font-size: 12px; color: var(--muted); line-height: 1; }
+
+.verdict-actions { display: flex; justify-content: flex-end; }
+.wake-glass { display: inline-flex; height: 40px; border-radius: 20px; }
+html:not(.lg-on) .wake-glass {
+  background: rgba(10, 132, 255, .86);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+
+.btn, .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pill-bg);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 150ms ease;
+  white-space: nowrap;
+}
+.btn:hover, .btn-ghost:hover { background: var(--pill-bg-hover); }
+.btn.primary, .btn-primary.solid {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+.btn.primary:hover, .btn-primary.solid:hover { filter: brightness(1.06); }
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Widgets Strip */
+.widgets {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 16px;
+}
+.widget {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 154px;
+}
+.w-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.w-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.w-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.w-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.w-icon.colab { background: rgba(48, 209, 88, .16); color: var(--ok); }
+.w-icon.gcp { background: rgba(10, 132, 255, .16); color: var(--info); }
+.w-icon.drive { background: rgba(90, 200, 250, .18); color: #32ADE6; }
+.w-icon.studio { background: rgba(191, 90, 242, .16); color: var(--purple); }
+.w-icon.flow { background: rgba(255, 159, 10, .16); color: var(--warn); }
+
+.w-name { font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease;
+}
+.sync-btn:hover { background: var(--pill-bg-hover); }
+.sync-btn .ico { width: 15px; height: 15px; }
+
+.w-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.w-body-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.w-val { font-size: 26px; font-weight: 600; line-height: 1.12; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-bar { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.w-bar-fill { height: 100%; border-radius: 999px; }
+.ring-svg { width: 44px; height: 44px; flex-shrink: 0; }
+
+/* Status Dock */
+.dock { margin-top: 16px; height: 52px; border-radius: 26px; padding: 0 16px; }
+html:not(.lg-on) .dock {
+  background: var(--card);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--hi-weak);
+}
+.dock-inner { height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dock-pills { display: flex; align-items: center; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+.dock-pills::-webkit-scrollbar { display: none; }
+.dock-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.dock-ver { color: var(--muted); }
+.dock-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.app-ver { font-size: 12px; color: var(--muted); }
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.inline-link .ico { width: 14px; height: 14px; }
+
+/* View 2 & View 3 */
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.tickets-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ticket { display: flex; flex-direction: column; gap: 12px; }
+.ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ticket-id { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ticket-title { margin: 0; font-size: 15px; font-weight: 600; }
+.ticket-meta { margin: 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+.ticket-meta code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+
+details.diff-box { border-radius: 14px; background: var(--code-bg); padding: 10px 12px; }
+details.diff-box summary { cursor: pointer; font-size: 12px; font-weight: 500; color: var(--muted); user-select: none; }
+details.diff-box pre {
+  margin: 10px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.revise-form { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.revise-form input {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--input-bg);
+  font-size: 12px;
+  width: 160px;
+}
+
+.empty-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 44px 20px; text-align: center; }
+.empty-icon { width: 48px; height: 48px; border-radius: 999px; background: rgba(52, 199, 89, .14); color: var(--ok); display: inline-flex; align-items: center; justify-content: center; }
+.empty-icon .ico { width: 24px; height: 24px; }
+
+.table-wrap { overflow-x: auto; max-height: 360px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+thead th {
+  position: sticky;
+  top: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  white-space: nowrap;
+}
+tbody th, tbody td { padding: 11px 12px; border-bottom: 1px solid var(--hairline); vertical-align: middle; font-weight: 400; }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+tbody code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+
+.sys-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.sys-left { display: flex; flex-direction: column; gap: 16px; }
+.pending-list, .advice-list { display: flex; flex-direction: column; gap: 10px; }
+.pending-row, .advice-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--pill-bg);
+  flex-wrap: wrap;
+}
+.pending-left, .advice-text { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; flex: 1; }
+.pending-left code, .adv-cmds code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--code-bg);
+}
+.adv-cmds { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Settings Dialog */
+dialog#settingsModal {
+  border: 0;
+  padding: 22px;
+  width: min(600px, calc(100% - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  border-radius: 26px;
+  background: var(--dialog-bg);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  backdrop-filter: blur(36px) saturate(200%);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dlg-desc { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.presets { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-size: 12px; color: var(--muted); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.field input { height: 36px; padding: 0 11px; border-radius: 12px; border: 1px solid var(--hairline); background: var(--input-bg); font-size: 13px; }
+.notify-row { display: flex; align-items: center; gap: 8px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* Floating Star & Update Prompts + Toast */
+.star-prompt, .update-prompt {
+  position: fixed;
+  top:62px;
+  right: 20px;
+  z-index: 70;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--dialog-bg);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  backdrop-filter: blur(32px) saturate(200%);
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--hi-weak);
+  opacity: 0;
+  transform: translateY(-8px) scale(.98);
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.star-prompt.show, .update-prompt.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+.star-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.star-title-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.star-badge-icon, .update-badge-icon { color: var(--warn); display: inline-flex; }
+.update-badge-icon { color: var(--accent); }
+.update-ver-pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--muted); }
+.star-close { border: 0; background: transparent; padding: 4px; border-radius: 999px; color: var(--muted); display: inline-flex; }
+.star-desc { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.45; }
+.star-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.star-cta, .update-cta { background: var(--accent); color: #ffffff; font-weight: 600; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 80;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--dialog-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--hi-weak);
+  font-size: 13px;
+  font-weight: 500;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.err { color: var(--danger); }
+
+@media (max-width: 1100px) {
+  .hero { grid-template-columns: 1fr; }
+  .widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tickets-grid { grid-template-columns: 1fr; }
+  .sys-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .topbar { height: auto; border-radius: 24px; }
+  .topbar-inner { height: auto; grid-template-columns: auto 1fr; gap: 8px; padding: 4px; }
+  .brand-title { display: none; }
+  .nav-seg { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .toolbar { grid-column: 2; grid-row: 1; }
+  .widgets, .gauges-grid, .form-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
   }
-  @media (max-width: 1000px) {
-    .vb-hero, .vb-bottom { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 760px) {
-    .topbar { position: static; height: auto; padding: 8px 0; }
-    .topbar-inner { flex-wrap: wrap; }
-    .vb-gauges { grid-template-columns: 1fr; }
-    .vb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .form-grid { grid-template-columns: 1fr; }
-    .star-prompt, .update-prompt { top: 14px; right: 12px; left: 12px; width: auto; }
-  }
-  @media (max-width: 520px) {
-    .vb-tiles { grid-template-columns: 1fr; }
-  }
+}
 """
-
 
 _JS_TEMPLATE = """
 const LOCAL_PAID_USD = __LOCAL_PAID_USD__;
@@ -1276,6 +1106,46 @@ const APP_VERSION = __APP_VERSION__;
 const STAR_I18N = __STAR_I18N__;
 const UPDATE_I18N = __UPDATE_I18N__;
 const PAGE_LANG = __PAGE_LANG__;
+
+const VALID_VIEWS = ['overview', 'approval', 'system'];
+function getActiveViewFromHash() {
+  const h = (window.location.hash || '').replace('#', '');
+  return VALID_VIEWS.includes(h) ? h : 'overview';
+}
+window.switchView = function (view) {
+  const target = VALID_VIEWS.includes(view) ? view : 'overview';
+  VALID_VIEWS.forEach((v) => {
+    const panel = document.getElementById('view-' + v);
+    const tab = document.getElementById('tab-' + v);
+    const active = v === target;
+    if (panel) panel.classList.toggle('is-active', active);
+    if (tab) {
+      tab.setAttribute('aria-selected', String(active));
+      tab.setAttribute('aria-pressed', String(active));
+    }
+  });
+  const targetHash = '#' + target;
+  if (window.location.hash !== targetHash) {
+    history.replaceState(null, '', window.location.pathname + window.location.search + targetHash);
+  }
+};
+window.switchView(getActiveViewFromHash());
+window.addEventListener('hashchange', () => window.switchView(getActiveViewFromHash()));
+
+document.getElementById('navSeg')?.addEventListener('click', (ev) => {
+  if (window.__lgOn) return;
+  const btn = ev.target.closest('[data-value]');
+  if (btn) window.switchView(btn.dataset.value);
+});
+document.getElementById('lgLangSeg')?.addEventListener('click', (ev) => {
+  if (window.__lgOn) return;
+  const btn = ev.target.closest('[data-value]');
+  const root = document.getElementById('lgLangSeg');
+  if (btn && root) {
+    const priv = root.dataset.privacy || '0';
+    window.location.href = '/?privacy=' + encodeURIComponent(priv) + '&lang=' + encodeURIComponent(btn.dataset.value) + window.location.hash;
+  }
+});
 
 function _sysScheme() {
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -1293,22 +1163,13 @@ function _applyScheme(override) {
 function toggleTheme() {
   let stored = null;
   try { stored = localStorage.getItem('color-scheme') || localStorage.getItem('fleet_theme'); } catch (e) {}
-  const sys = _sysScheme();
-  const current = (stored === 'light' || stored === 'dark') ? stored : sys;
+  const current = (stored === 'light' || stored === 'dark') ? stored : _sysScheme();
   const target = current === 'dark' ? 'light' : 'dark';
-  if (target === sys) {
-    try {
-      localStorage.removeItem('color-scheme');
-      localStorage.removeItem('fleet_theme');
-    } catch (e) {}
-    _applyScheme(null);
-  } else {
-    try {
-      localStorage.setItem('color-scheme', target);
-      localStorage.removeItem('fleet_theme');
-    } catch (e) {}
-    _applyScheme(target);
-  }
+  try {
+    localStorage.setItem('color-scheme', target);
+    localStorage.removeItem('fleet_theme');
+  } catch (e) {}
+  _applyScheme(target);
   window.dispatchEvent(new CustomEvent('fleet-theme-change', { detail: { theme: target } }));
 }
 window.addEventListener('storage', (ev) => {
@@ -1477,11 +1338,11 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 
-const STAR_DISMISSED_KEY = 'ultra:star-v2:dismissed';
-const STAR_DONE_KEY = 'ultra:star-v2:starred';
-const STAR_ACTIONS_KEY = 'ultra:star-v2:actions';
-const STAR_SESSIONS_KEY = 'ultra:star-v2:sessions';
-const STAR_LAST_SESSION_KEY = 'ultra:star-v2:last_session_ts';
+const STAR_DISMISSED_KEY = 'pro:star-v2:dismissed';
+const STAR_DONE_KEY = 'pro:star-v2:starred';
+const STAR_ACTIONS_KEY = 'pro:star-v2:actions';
+const STAR_SESSIONS_KEY = 'pro:star-v2:sessions';
+const STAR_LAST_SESSION_KEY = 'pro:star-v2:last_session_ts';
 let _starAutoHideTimer = null;
 let _confettiState = null;
 
@@ -1513,7 +1374,7 @@ function recordStarEngagement() {
 }
 function _canPersistStar() {
   try {
-    const probe = '__ultra_star_probe__';
+    const probe = '__pro_star_probe__';
     localStorage.setItem(probe, '1');
     localStorage.removeItem(probe);
     return true;
@@ -1770,12 +1631,12 @@ function resetStarPrompt() {
     actions.innerHTML = '';
     const dismissBtn = document.createElement('button');
     dismissBtn.type = 'button';
-    dismissBtn.className = 'btn xs ghost';
+    dismissBtn.className = 'btn ghost';
     dismissBtn.textContent = STAR_I18N.dismiss;
     dismissBtn.onclick = () => dismissStarPrompt(true);
     const ctaBtn = document.createElement('button');
     ctaBtn.type = 'button';
-    ctaBtn.className = 'btn xs star-cta';
+    ctaBtn.className = 'btn star-cta';
     ctaBtn.id = 'starActionBtn';
     ctaBtn.textContent = STAR_I18N.cta;
     ctaBtn.onclick = () => starInPlace();
@@ -1797,7 +1658,7 @@ function showThanksInPlace() {
   if (actions) {
     actions.innerHTML = '';
     const link = document.createElement('a');
-    link.className = 'btn xs ghost';
+    link.className = 'btn ghost';
     link.href = GITHUB_REPO_URL;
     link.target = '_blank';
     link.rel = 'noreferrer';
@@ -1968,7 +1829,7 @@ function waitForVisibleAttention() {
 
 let _activeUpdateRef = '';
 function _updDismissKey(ref) {
-  return 'ultra:update-dismissed:' + String(ref || 'latest');
+  return 'pro:update-dismissed:' + String(ref || 'latest');
 }
 function dismissUpdatePrompt(persist = true) {
   const box = document.getElementById('updatePrompt');
@@ -2000,7 +1861,7 @@ function showUpdatePrompt(info) {
   const blockMsg = PAGE_LANG === 'en' ? (info.block_reason_en || info.block_reason || '') : (info.block_reason || '');
   if (desc) {
     if (!info.can_auto_update && blockMsg) {
-      desc.textContent = (summary ? summary + ' · ' : '') + blockMsg;
+      desc.textContent = (summary ? summary + ' — ' : '') + blockMsg;
     } else {
       desc.textContent = summary || GITHUB_REPO_URL;
     }
@@ -2104,7 +1965,7 @@ async function runSelfUpdate() {
         channel: 'release',
         target_ref: 'v3.1.0',
         release_tag: 'v3.1.0',
-        release_summary: PAGE_LANG === 'en' ? 'Spatial Observatory & one-click GitHub self-update.' : 'Spatial Observatory 驾驶舱与一键自动检查更新上线。',
+        release_summary: PAGE_LANG === 'en' ? 'iOS 27 Liquid Glass cockpit & one-click GitHub self-update.' : 'iOS 27 Liquid Glass 驾驶舱与一键自动更新上线。',
         compare_url: GITHUB_REPO_URL + '/releases',
         local_version: APP_VERSION,
         can_auto_update: true,
@@ -2131,45 +1992,57 @@ def _render_gauge_panel(pool: dict[str, Any], is_en: bool) -> str:
     pool_id = str(pool.get("pool") or "")
     title = _pick_lang(pool, "title", is_en)
     windows = [w for w in (pool.get("windows") or []) if isinstance(w, dict)] if isinstance(pool.get("windows"), list) else []
-    kicker = _pick_lang(pool, "kicker", is_en) or _pick_lang(pool, "detail", is_en)
+
+    p_5h = pool.get("pct_5h")
+    p_wk = pool.get("pct_weekly")
 
     if len(windows) >= 2:
         w0, w1 = windows[0], windows[1]
         p0 = max(0.0, min(100.0, float(w0.get("pct") or 0.0)))
         p1 = max(0.0, min(100.0, float(w1.get("pct") or 0.0)))
-        svg = _concentric_gauge_svg(p0, p1, _bar_color(pool_id, p0), _bar_color(pool_id, p1))
+        svg = _concentric_gauge_svg(pool_id, p0, p1)
         win_rows = "".join(
-            f'<div class="quota-win">'
-            f'<div class="quota-win-row">'
+            f'<div class="quota-win" title="{html.escape(_pick_lang(w, "reset", is_en))}">'
             f'<span class="quota-win-lbl">{html.escape(_pick_lang(w, "label", is_en))}</span>'
             f'<span class="quota-win-val num">{max(0.0, min(100.0, float(w.get("pct") or 0.0))):.1f}%</span>'
-            f'</div>'
-            f'<div class="quota-win-sub">{html.escape(_pick_lang(w, "reset", is_en))}</div>'
-            f'</div>'
-            for w in windows
+            f"</div>"
+            for w in windows[:2]
         )
-        body = f'<div class="quota-windows">{win_rows}</div>'
+        meta_body = f'<div class="quota-windows">{win_rows}</div>'
     else:
         pct = pool.get("pct")
-        p_val = max(0.0, min(100.0, float(pct))) if isinstance(pct, (int, float)) else None
-        svg = _concentric_gauge_svg(
-            p_val,
-            None,
-            _bar_color(pool_id, p_val if p_val is not None else 50.0),
-            "var(--ok)",
+        po = float(p_5h) if isinstance(p_5h, (int, float)) else (float(pct) if isinstance(pct, (int, float)) else None)
+        pi = float(p_wk) if isinstance(p_wk, (int, float)) else None
+        svg = _concentric_gauge_svg(pool_id, po, pi)
+        sub_txt = _pick_lang(pool, "kicker", is_en) or _pick_lang(pool, "detail", is_en) or _pick_lang(pool, "primary", is_en)
+        meta_body = (
+            f'<div class="quota-windows">'
+            f'<div class="quota-win"><span class="quota-win-lbl">{html.escape(sub_txt[:28])}</span>'
+            f'<span class="quota-win-val num">{html.escape(_pick_lang(pool, "primary", is_en)[:14])}</span></div>'
+            f"</div>"
         )
-        body = f'<div class="quota-win-val num" style="font-size:17px;margin-bottom:3px;">{html.escape(_pick_lang(pool, "primary", is_en))}</div>'
 
     return (
-        f'<div class="gauge-panel">'
-        f'{svg}'
-        f'<div class="gauge-info">'
-        f'<div class="gauge-name">{html.escape(title)}</div>'
-        f'{body}'
-        f'<div class="gauge-kicker">{html.escape(kicker)}</div>'
-        f'</div>'
-        f'</div>'
+        f'<div class="gauge-unit">'
+        f"{svg}"
+        f'<div class="gauge-meta">'
+        f'<div class="gauge-model">{html.escape(title)}</div>'
+        f"{meta_body}"
+        f"</div>"
+        f"</div>"
     )
+
+
+def _widget_icon(pool_id: str) -> tuple[str, str]:
+    if pool_id == "colab_cu":
+        return "colab", ICONS["cpu"]
+    if pool_id == "paid_gemini_api":
+        return "gcp", ICONS["dollar"]
+    if pool_id in ("gdrive_bus", "storage_drive"):
+        return "drive", ICONS["cloud"]
+    if pool_id == "ai_studio_daily":
+        return "studio", ICONS["clock"]
+    return "flow", ICONS["flow"]
 
 
 def render_cockpit_page(
@@ -2190,17 +2063,15 @@ def render_cockpit_page(
     privacy: bool = False,
     lang: str = "zh",
 ) -> str:
-    """Render the Spatial Observatory Telemetry & Governance Cockpit HTML page."""
+    """Render the macOS System Monitor x iOS 27 Liquid Glass Cockpit HTML page."""
     is_en = lang == "en"
     use_lang = "en" if is_en else "zh"
     t = STRINGS[use_lang]
-    other_lang = "zh" if is_en else "en"
-    lang_label = "中文" if is_en else "EN"
     next_privacy = "0" if privacy else "1"
     priv_val = "1" if privacy else "0"
 
     state_inputs = (
-        f'<input type="hidden" name="csrf" value="{csrf_token}" />'
+        f'<input type="hidden" name="csrf" value="{html.escape(csrf_token)}" />'
         f'<input type="hidden" name="lang" value="{use_lang}" />'
         f'<input type="hidden" name="privacy" value="{priv_val}" />'
     )
@@ -2209,7 +2080,7 @@ def render_cockpit_page(
     if msg:
         cls = "banner ok" if ok_flag == "1" else "banner err"
         icon = ICONS["check"] if ok_flag == "1" else "!"
-        banner_html = f'<div class="{cls}">{icon}<span>{html.escape(msg)}</span></div>'
+        banner_html = f'<div class="{cls}">{icon}<span>{html.escape(_no_mid_dot(msg))}</span></div>'
 
     caps = capabilities or {}
     wakeup_ready = bool(caps.get("wakeup_cli", True))
@@ -2219,9 +2090,9 @@ def render_cockpit_page(
     runtime_tag = t["runtime_fallback"]
     if agy_bridge:
         st_txt = _clean_badge(_pick_lang(agy_bridge, "status", is_en))
-        runtime_tag = f"Antigravity 2.0 · {st_txt}" if st_txt else "Antigravity 2.0"
+        runtime_tag = f"Antigravity 2.0 {st_txt}".strip() if st_txt else "Antigravity 2.0"
 
-    # Split pools: 2 primary Antigravity pools -> Hero Gauges; rest -> 5-Tile Resource Strip
+    # Split primary Antigravity gauges vs external widgets
     agy_pools = [p for p in pools if str(p.get("pool") or "") in ("agy_gemini_weekly", "agy_claude_5h")]
     agy_pools.sort(key=lambda p: 0 if p.get("pool") == "agy_gemini_weekly" else 1)
     ext_pools = [p for p in pools if str(p.get("pool") or "") not in ("agy_gemini_weekly", "agy_claude_5h")]
@@ -2230,141 +2101,132 @@ def render_cockpit_page(
     if agy_pools:
         gauges_html = "".join(_render_gauge_panel(p, is_en) for p in agy_pools)
     else:
-        gauges_html = f'<div style="font-size:12.5px;color:var(--muted);">{html.escape(t["runtime_fallback"])}</div>'
+        gauges_html = (
+            f'<div class="gauge-unit">{_concentric_gauge_svg("agy_gemini_weekly", None, None)}'
+            f'<div class="gauge-meta"><div class="gauge-model">{html.escape(t["runtime_fallback"])}</div></div></div>'
+        )
 
-    # Routing Verdict Plate
+    # Routing Verdict & 7d ROI Energy Card
     plan_cost = max(1.0, float(runtime.plan_monthly_usd or 19.99))
-    roi_html = ""
-    if isinstance(lens, dict) and float(lens.get("d7_usd") or 0) > 0:
-        d7 = float(lens["d7_usd"])
-        roi = d7 / plan_cost
-        roi_pct = min(100.0, roi * 100.0)
-        roi_html = (
-            f'<div class="roi-meter" title="Agy-Lens 7d API-equivalent value">'
-            f'<div class="roi-bar"><div style="width:{roi_pct:.0f}%"></div></div>'
-            f'<span class="roi-stat num">${d7:,.0f} ({roi:.2f}×)</span>'
+    d7_usd = float(lens.get("d7_usd") or 0.0) if isinstance(lens, dict) else 0.0
+    if d7_usd > 0:
+        roi_x = d7_usd / plan_cost
+        fill_pct = min(100.0, (roi_x / 3.0) * 100.0)
+        d7_str = "$••.••" if privacy else (f"${d7_usd:,.1f}" if d7_usd < 100 else f"${d7_usd:,.0f}")
+        cost_str = "$••.••" if privacy else f"${plan_cost:g}"
+        roi_block_html = (
+            f'<div class="roi-block" title="Agy-Lens 7d API-equivalent value">'
+            f'<div class="roi-numbers">'
+            f'<div><span class="roi-main num">{html.escape(d7_str)}</span>'
+            f'<span class="roi-cost num">/ {html.escape(cost_str)}</span></div>'
+            f'<span class="roi-mult num">{roi_x:.2f}×</span>'
+            f"</div>"
+            f'<div class="energy-track">'
+            f'<div class="energy-fill" style="width:{fill_pct:.1f}%"></div>'
+            f'<span class="energy-tick" aria-hidden="true"></span>'
+            f'<span class="energy-tick-lbl num">1×</span>'
+            f"</div>"
             f"</div>"
         )
+    else:
+        roi_block_html = ""
 
     if isinstance(routing, dict) and routing:
         mode = str(routing.get("mode") or "balanced")
-        headline = str(routing.get("headline_en" if is_en else "headline_zh") or "")
-        reason = str(routing.get("reason_en" if is_en else "reason_zh") or "")
+        headline = _no_mid_dot(str(routing.get("headline_en" if is_en else "headline_zh") or ""))
+        reason = _no_mid_dot(str(routing.get("reason_en" if is_en else "reason_zh") or ""))
         rec_code = str(routing.get("recommended_coding_model") or "")
         rec_triage = str(routing.get("recommended_triage_model") or "")
-        mode_tone = "warn" if mode == "5h_harvest" else ("danger" if mode == "conserve_weekly" else "live")
+        dot_cls = "warn" if mode == "5h_harvest" else ("danger" if mode == "conserve_weekly" else "ok")
         mode_label = {
-            "5h_harvest": "5H HARVEST" if is_en else "5h 滚动收割",
-            "conserve_weekly": "CONSERVE WEEKLY" if is_en else "周池保卫模式",
-            "balanced": "BALANCED" if is_en else "双池均衡",
-        }.get(mode, mode.upper())
-        wakeup_btn = (
+            "5h_harvest": "5h Harvest" if is_en else "5h 滚动收割",
+            "conserve_weekly": "Conserve Weekly" if is_en else "周池保卫模式",
+            "balanced": "Balanced" if is_en else "双池均衡",
+        }.get(mode, mode)
+
+        chips_list: list[str] = []
+        if rec_code:
+            chips_list.append(
+                f'<button type="button" class="model-chip" onclick="copyModelId({html.escape(json.dumps(rec_code))})" title="{html.escape(t["copy_model_tip"])}">'
+                f'<span class="chip-lbl">{html.escape(t["lbl_rec_coding"])}</span>'
+                f"<code>{html.escape(rec_code)}</code>{ICONS['copy']}</button>"
+            )
+        if rec_triage:
+            chips_list.append(
+                f'<button type="button" class="model-chip" onclick="copyModelId({html.escape(json.dumps(rec_triage))})" title="{html.escape(t["copy_model_tip"])}">'
+                f'<span class="chip-lbl">{html.escape(t["lbl_rec_triage"])}</span>'
+                f"<code>{html.escape(rec_triage)}</code>{ICONS['copy']}</button>"
+            )
+        chips_html = f'<div class="chip-row">{"".join(chips_list)}</div>' if chips_list else ""
+
+        wakeup_html = (
+            f'<div class="verdict-actions">'
             f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">'
             f"{state_inputs}"
-            f'<button class="btn primary xs" type="submit">{ICONS["bolt"]} {html.escape(t["btn_wakeup"])}</button>'
-            f"</form>"
+            f'<span class="lg-press-wrap"><div id="wakeGlass" class="wake-glass"><div class="lg-content">'
+            f'<button class="btn-primary" type="submit">{ICONS["bolt"]} <span>{html.escape(t["btn_wakeup"])}</span></button>'
+            f"</div></div></span></form></div>"
             if wakeup_ready and bool(routing.get("wakeup_recommended"))
             else ""
         )
-        verdict_plate_html = f"""
-        <section class="vb-card verdict-plate">
-          <div>
-            <div class="plate-head" style="margin-bottom:8px;">
-              <span class="source-badge {mode_tone}">{html.escape(mode_label)}</span>
-              {roi_html}
-            </div>
-            <h2 class="verdict-headline">{html.escape(headline)}</h2>
-            <p class="verdict-reason">{html.escape(reason)}</p>
+        fallback_reason = f'<p class="verdict-reason">{html.escape(reason)}</p>' if not roi_block_html and reason else ""
+
+        verdict_card_html = f"""
+        <section class="card verdict-card">
+          <div class="verdict-top">
+            <span class="status-pill"><span class="dot {dot_cls}"></span><span>{html.escape(mode_label)}</span></span>
+            <span class="card-kicker">{html.escape(t['roi_kicker'])}</span>
           </div>
-          <div class="verdict-foot">
-            <div class="model-pills">
-              <button type="button" class="model-chip" onclick="copyModelId({html.escape(json.dumps(rec_code))})" title="{html.escape(t['copy_model_tip'])}">
-                <span class="chip-lbl">{html.escape(t['lbl_rec_coding'])}</span>
-                <code>{html.escape(rec_code)}</code>
-                {ICONS['copy']}
-              </button>
-              <button type="button" class="model-chip" onclick="copyModelId({html.escape(json.dumps(rec_triage))})" title="{html.escape(t['copy_model_tip'])}">
-                <span class="chip-lbl">{html.escape(t['lbl_rec_triage'])}</span>
-                <code>{html.escape(rec_triage)}</code>
-                {ICONS['copy']}
-              </button>
-            </div>
-            {wakeup_btn}
-          </div>
+          <h2 class="verdict-headline">{html.escape(headline)}</h2>
+          {chips_html}
+          {roi_block_html or fallback_reason}
+          {wakeup_html}
         </section>
         """
     else:
-        verdict_plate_html = f"""
-        <section class="vb-card verdict-plate">
-          <div>
-            <div class="plate-head">
-              <h2 class="plate-title">{html.escape(t['sec_routing'])}</h2>
-              {roi_html}
-            </div>
-            <p class="verdict-reason">{html.escape(t['advisor_empty'])}</p>
+        verdict_card_html = f"""
+        <section class="card verdict-card">
+          <div class="verdict-top">
+            <span class="status-pill"><span class="dot ok"></span><span>{html.escape(t['sec_routing'])}</span></span>
+            <span class="card-kicker">{html.escape(t['roi_kicker'])}</span>
           </div>
+          <p class="verdict-reason">{html.escape(t['advisor_empty'])}</p>
+          {roi_block_html}
         </section>
         """
 
-    # Global Waterline Strip (compact cross-pool visual overview)
-    wl_items: list[str] = []
+    # External Compute Widgets (Row 2) vs Pending Optional Pools (View 3)
     short_names = {
-        "agy_gemini_weekly": "Gemini",
-        "agy_claude_5h": "Claude 5h",
         "colab_cu": "Colab GPU",
-        "paid_gemini_api": "GCP Credits",
+        "paid_gemini_api": "GCP Credits" if is_en else "GCP 赠金",
         "flow_credits": "Flow",
-        "storage_drive": "Storage",
+        "gdrive_bus": "Drive Storage" if is_en else "云盘存储",
+        "storage_drive": "Drive Storage" if is_en else "云盘存储",
+        "ai_studio_daily": "AI Studio",
     }
-    for p in pools:
-        pid = str(p.get("pool") or "")
-        pct = p.get("pct")
-        if pct is None:
-            continue
-        pv = max(0.0, min(100.0, float(pct)))
-        clr = _bar_color(pid, pv)
-        lbl = short_names.get(pid, _pick_lang(p, "title", is_en)[:12])
-        wl_items.append(
-            f'<div class="wl-item">'
-            f'<span class="wl-lbl">{html.escape(lbl)}</span>'
-            f'<div class="wl-bar"><div style="width:{pv:.1f}%;background:{clr}"></div></div>'
-            f'<span class="wl-pct num">{pv:.0f}%</span>'
-            f"</div>"
-        )
-    waterline_html = (
-        f'<section class="vb-card waterline-strip" aria-label="Waterline Overview">{"".join(wl_items)}</section>'
-        if wl_items
-        else ""
-    )
-
-    # Active Visual Ring Tiles vs Collapsed Pending Pools
-    paid_local_used = 0.0
-    grants_accordion_html = ""
-    tile_cards: list[str] = []
-    pending_chips: list[str] = []
     activate_hints = {
         "colab_cu": "colab usage",
         "flow_credits": "gflow auth login",
         "paid_gemini_api": "pro gcp-login",
     }
+
+    paid_local_used = 0.0
+    grants_card_html = ""
+    gcp_console_link = ""
+    active_ext: list[dict[str, Any]] = []
+    pending_rows: list[str] = []
+
     for p in ext_pools:
         pool_id = str(p.get("pool") or "")
         pct = p.get("pct")
-        tone = html.escape(str(p.get("badge_tone", "muted")))
+        tone = str(p.get("badge_tone", "muted"))
         p_title = _pick_lang(p, "title", is_en)
         p_badge = _clean_badge(_pick_lang(p, "badge", is_en))
         p_primary = _pick_lang(p, "primary", is_en)
         p_detail = _pick_lang(p, "detail", is_en)
 
-        is_pending = (
-            pool_id in ("colab_cu", "flow_credits", "paid_gemini_api")
-            and pct is None
-            and tone in ("muted", "local")
-            and any(k in p_badge or k in p_primary for k in ("暂未", "未获取", "待登录", "未配置", "offline", "Login Needed", "Not configured", "Unavailable"))
-        )
-
-        tile_actions = ""
         if pool_id == "paid_gemini_api":
+            gcp_console_link = f'<a class="inline-link" href="https://console.cloud.google.com/billing/credits" target="_blank" rel="noreferrer">{html.escape(t["gcp_credits"])} {ICONS["arrow_up_right"]}</a>'
             paid_meta = p.get("meta") or {}
             g_cur = str(paid_meta.get("currency_symbol") or "$")
             fx = float(paid_meta.get("fx_units_per_usd") or 1.0) or 1.0
@@ -2372,6 +2234,8 @@ def render_cockpit_page(
             grants = paid_meta.get("grants") or []
             if isinstance(grants, list) and grants:
                 def _fmt_grant_usd(g_obj: dict[str, Any], key: str) -> str:
+                    if privacy:
+                        return "$••.••"
                     usd_key = f"{key}_usd"
                     v_usd = float(g_obj[usd_key]) if g_obj.get(usd_key) is not None else round(float(g_obj.get(key, 0)) / fx, 2)
                     if g_cur == "$":
@@ -2380,219 +2244,264 @@ def render_cockpit_page(
                     nat_txt = f"{g_cur}{v_nat:,.0f}" if g_cur in ("¥", "₩") and abs(v_nat - round(v_nat)) < 1e-6 else f"{g_cur}{v_nat:,.2f}"
                     return f"${v_usd:,.2f} ({nat_txt})"
 
+                def _fmt_used_usd(g_obj: dict[str, Any]) -> str:
+                    if privacy:
+                        return "-$••.••"
+                    u_val = float(g_obj["used_usd"]) if g_obj.get("used_usd") is not None else round(float(g_obj.get("used", 0)) / fx, 2)
+                    return f"-${u_val:,.2f}"
+
                 g_rows = "".join(
                     f"<tr><th class='num'>{html.escape(_fmt_grant_usd(g, 'remaining'))} / {html.escape(_fmt_grant_usd(g, 'original'))}</th>"
-                    f"<td data-col='{html.escape('已扣' if not is_en else 'Used')}' class='num'>-${float(g.get('used_usd') if g.get('used_usd') is not None else round(float(g.get('used', 0)) / fx, 2)):,.2f}</td>"
-                    f"<td data-col='{html.escape('到期日' if not is_en else 'Expires')}' class='num'>{html.escape(str(g.get('end_date') or '-'))}</td></tr>"
+                    f"<td class='num'>{html.escape(_fmt_used_usd(g))}</td>"
+                    f"<td class='num'>{html.escape(str(g.get('end_date') or '-'))}</td></tr>"
                     for g in grants
                 )
-                grants_accordion_html = (
-                    f'<details class="mwg-acc" style="margin-top:12px;">'
-                    f'<summary><span class="sum-left">{html.escape(t["grants_summary"])}</span><span class="count-pill">{len(grants)}</span></summary>'
-                    f'<div class="acc-body"><div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t["grants_summary"])}">'
+                grants_card_html = (
+                    f'<section class="card">'
+                    f'<div class="card-head"><h2 class="card-title">{html.escape(t["grants_summary"])}</h2>'
+                    f'<div class="w-right">{gcp_console_link}<span class="status-pill num">{len(grants)}</span></div></div>'
+                    f'<div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t["grants_summary"])}">'
                     f'<table><thead><tr><th>{"剩余 / 总额" if not is_en else "Rem / Orig"}</th><th>{"已扣" if not is_en else "Used"}</th><th>{"到期日" if not is_en else "Expires"}</th></tr></thead>'
-                    f'<tbody>{g_rows}</tbody></table></div></div></details>'
+                    f"<tbody>{g_rows}</tbody></table></div></section>"
                 )
-            sync_btn = (
-                f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
-                f"{state_inputs}"
-                f'<button type="submit" class="btn xs primary">{ICONS["refresh"]} {html.escape(t["sync_gcp"])}</button>'
-                f"</form>"
-                if gcp_sync_ready
-                else ""
-            )
-            tile_actions = (
-                f'<div class="tile-actions">'
-                f"{sync_btn}"
-                f'<a class="inline-link" href="https://console.cloud.google.com/billing/credits" target="_blank" rel="noreferrer">{html.escape(t["gcp_credits"])} {ICONS["arrow_up_right"]}</a>'
-                f"</div>"
-            )
 
+        is_pending = (
+            pool_id in ("colab_cu", "flow_credits", "paid_gemini_api")
+            and pct is None
+            and tone in ("muted", "local")
+            and any(k in p_badge or k in p_primary for k in ("暂未", "未获取", "待登录", "未配置", "offline", "Login Needed", "Not configured", "Unavailable"))
+        )
         if is_pending:
             hint_cmd = activate_hints.get(pool_id, "pro doctor")
-            pending_chips.append(
-                f'<div class="pending-chip" title="{html.escape(p_detail)}">'
-                f'<strong>{html.escape(short_names.get(pool_id, p_title))}</strong>'
-                f'<code>{html.escape(hint_cmd)}</code>'
-                f'<button type="button" class="btn xs ghost" onclick="copyText(this, {html.escape(json.dumps(hint_cmd))})">{ICONS["copy"]}</button>'
-                f"{tile_actions if pool_id == 'paid_gemini_api' else ''}"
-                f"</div>"
+            sync_inline = (
+                f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
+                f"{state_inputs}"
+                f'<button type="submit" class="btn primary">{ICONS["refresh"]} {html.escape(t["sync_gcp"])}</button></form>'
+                if pool_id == "paid_gemini_api" and gcp_sync_ready
+                else ""
             )
-            continue
+            pending_rows.append(
+                f'<div class="pending-row" title="{html.escape(p_detail)}">'
+                f'<div class="pending-left"><strong>{html.escape(short_names.get(pool_id, p_title))}</strong>'
+                f"<code>{html.escape(hint_cmd)}</code></div>"
+                f'<div class="adv-cmds">'
+                f'<button type="button" class="btn ghost" onclick="copyText(this, {html.escape(json.dumps(hint_cmd))})">{ICONS["copy"]} {html.escape(t["copy_cmd"])}</button>'
+                f"{sync_inline}</div></div>"
+            )
+        else:
+            active_ext.append(p)
 
-        color = _bar_color(pool_id, float(pct)) if pct is not None else "var(--info)"
-        ring_svg = _ring_meter_svg(pct, color)
-        short_detail = p_detail.replace(" · ", " / ")
-        if len(short_detail) > 48:
-            short_detail = short_detail[:46] + "…"
-        tile_warn_cls = " tone-warn" if tone == "warn" else ""
+    has_studio_widget = any(str(p.get("pool") or "") == "ai_studio_daily" for p in active_ext)
+    widget_cards: list[str] = []
+    for idx, p in enumerate(active_ext):
+        pool_id = str(p.get("pool") or "")
+        pct = p.get("pct")
+        tone = html.escape(str(p.get("badge_tone", "muted")))
+        w_label = short_names.get(pool_id) or _pick_lang(p, "title", is_en)
+        p_badge = _clean_badge(_pick_lang(p, "badge", is_en))
+        p_primary = _pick_lang(p, "primary", is_en)
+        p_detail = _pick_lang(p, "detail", is_en)
+        short_detail = p_detail[:42] + ("…" if len(p_detail) > 42 else "")
+        icon_cls, icon_svg = _widget_icon(pool_id)
+        color = _bar_color(pool_id, float(pct)) if isinstance(pct, (int, float)) else "var(--info)"
 
-        tile_cards.append(
-            f"""
-            <article class="vb-tile{tile_warn_cls}" title="{html.escape(p_detail)}">
-              <div class="tile-top">
-                <h3 class="tile-title">{html.escape(p_title)}</h3>
-                <span class="source-badge {tone}">{html.escape(p_badge[:18])}</span>
-              </div>
-              <div class="tile-viz-row">
-                {ring_svg}
-                <div style="min-width:0;flex:1;">
-                  <div class="tile-metric num">{html.escape(p_primary)}</div>
-                  <div class="tile-detail">{html.escape(short_detail)}</div>
-                </div>
-              </div>
-              {tile_actions}
-            </article>
-            """
+        right_bits: list[str] = []
+        if tone in ("stale", "warn", "danger") and p_badge:
+            right_bits.append(f'<span class="source-badge {tone}">{html.escape(p_badge[:18])}</span>')
+        if pool_id == "paid_gemini_api" and gcp_sync_ready:
+            right_bits.append(
+                f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
+                f"{state_inputs}"
+                f'<span class="lg-press-wrap"><button type="submit" class="sync-btn" title="{html.escape(t["sync_gcp"])}" aria-label="{html.escape(t["sync_gcp"])}">{ICONS["refresh"]}</button></span>'
+                f"</form>"
+            )
+        right_html = f'<div class="w-right">{"".join(right_bits)}</div>' if right_bits else ""
+
+        use_ring = (pool_id == "ai_studio_daily") or (not has_studio_widget and idx == len(active_ext) - 1)
+        if use_ring:
+            ring_svg = _ring_meter_svg(float(pct) if isinstance(pct, (int, float)) else None, color)
+            body_html = (
+                f'<div class="w-body-split">'
+                f'<div class="w-body"><div class="w-val num">{html.escape(p_primary)}</div>'
+                f'<div class="w-sub">{html.escape(short_detail)}</div></div>'
+                f"{ring_svg}</div>"
+            )
+        else:
+            pv = max(0.0, min(100.0, float(pct))) if isinstance(pct, (int, float)) else 0.0
+            body_html = (
+                f'<div class="w-body"><div class="w-val num">{html.escape(p_primary)}</div>'
+                f'<div class="w-sub">{html.escape(short_detail)}</div></div>'
+                f'<div class="w-bar"><div class="w-bar-fill" style="width:{pv:.1f}%;background:{color};"></div></div>'
+            )
+
+        widget_cards.append(
+            f'<article class="card widget" title="{html.escape(p_detail)}">'
+            f'<div class="w-head"><div class="w-id"><span class="w-icon {icon_cls}" aria-hidden="true">{icon_svg}</span>'
+            f'<span class="w-name">{html.escape(w_label)}</span></div>{right_html}</div>'
+            f"{body_html}</article>"
         )
 
-    pending_label = "待接入算力池（点击展开 1 行激活命令）" if not is_en else "Optional Pools (click to connect)"
-    pending_strip_html = (
-        f'<details class="mwg-acc pending-strip">'
-        f'<summary><span class="sum-left">{html.escape(pending_label)}</span><span class="count-pill">{len(pending_chips)}</span></summary>'
-        f'<div class="acc-body"><div class="pending-chips">{"".join(pending_chips)}</div></div>'
-        f"</details>"
-        if pending_chips
-        else ""
+    if not widget_cards:
+        widget_cards.append(
+            f'<article class="card widget">'
+            f'<div class="w-head"><div class="w-id"><span class="w-icon studio" aria-hidden="true">{ICONS["clock"]}</span>'
+            f'<span class="w-name">AI Studio</span></div></div>'
+            f'<div class="w-body-split"><div class="w-body"><div class="w-val num">24h</div>'
+            f'<div class="w-sub">{html.escape(t["runtime_fallback"])}</div></div>{_ring_meter_svg(None, "var(--purple)")}</div></article>'
+        )
+
+    grid_cols = max(1, min(5, len(widget_cards)))
+    widgets_section_html = (
+        f'<section id="widgetsGrid" class="widgets waterline-strip" style="--n:{grid_cols};" aria-label="{html.escape(t["sec_pools"])}">'
+        f'{"".join(widget_cards)}</section>'
     )
 
-    # Actionable Burn Advisor Rail (exclude redundant ROI card in UI)
+    # Bottom Single-Line Status Dock
+    stack_order = {"antigravity": 0, "agy_lens": 1, "agent_desktop": 2, "apprise": 3}
+    ordered_bridges = sorted(bridges, key=lambda b: stack_order.get(str(b.get("id") or ""), 99))
+    dock_pills: list[str] = []
+    for b in ordered_bridges:
+        b_id = str(b.get("id") or "")
+        tone = str(b.get("tone", "muted"))
+        dot_cls = "ok" if tone == "live" else ("warn" if tone in ("warn", "stale") else "off")
+        b_name = t["dock_notify"] if b_id == "apprise" else _pick_lang(b, "name", is_en)
+        b_status = _clean_badge(_pick_lang(b, "status", is_en))
+        b_detail = _pick_lang(b, "detail", is_en)
+        ver_match = _VERSION_RE.search(b_status)
+        ver_span = f'<span class="dock-ver num">{html.escape(ver_match.group(0))}</span>' if ver_match else ""
+        tip_prefix = "Apprise — " if b_id == "apprise" else ""
+        dock_pills.append(
+            f'<span class="dock-pill" title="{html.escape(tip_prefix + (b_detail or b_status))}">'
+            f'<span class="dot {dot_cls}"></span><span>{html.escape(b_name)}</span>{ver_span}</span>'
+        )
+    if not dock_pills:
+        dock_pills.append(
+            f'<span class="dock-pill"><span class="dot ok"></span><span>{html.escape(runtime_tag)}</span></span>'
+        )
+
+    # View 2: Approvals & Task History
+    if awaiting:
+        ticket_cards: list[str] = []
+        for tk in awaiting:
+            wt_disp = redact_path(str(tk.get("worktree_path") or ""), privacy=privacy)
+            ticket_cards.append(
+                f"""
+                <article class="card ticket">
+                  <div class="ticket-head">
+                    <span class="ticket-id">{html.escape(str(tk['task_id']))}</span>
+                    <div class="w-right">
+                      <span class="source-badge stale">{html.escape(_no_mid_dot(str(tk['pool'])))}</span>
+                      <span class="status-pill">{html.escape(str(tk['project']))}</span>
+                    </div>
+                  </div>
+                  <h3 class="ticket-title">{html.escape(_no_mid_dot(str(tk['title'])))}</h3>
+                  <p class="ticket-meta">
+                    <code>{html.escape(str(tk['branch_name']))}</code>
+                    <code>{html.escape(str(tk['head_sha'])[:8])}</code>
+                    <code>{html.escape(wt_disp)}</code>
+                  </p>
+                  <details class="diff-box">
+                    <summary>{html.escape(t['diff_verify'])}</summary>
+                    <pre>{html.escape(str(tk.get('diff_stat') or ''))}\n\n--- VERIFY ---\n{html.escape(str(tk.get('verify_output') or ''))}</pre>
+                  </details>
+                  <div class="ticket-actions">
+                    <form method="POST" action="/api/revise" class="revise-form">
+                      {state_inputs}
+                      <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
+                      <input type="text" name="note" placeholder="{html.escape(t['placeholder_revise'])}" />
+                      <button class="btn ghost" type="submit">{html.escape(t['btn_revise'])}</button>
+                    </form>
+                    <form method="POST" action="/api/approve" style="margin:0;">
+                      {state_inputs}
+                      <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
+                      <button class="btn primary" type="submit">{ICONS['check']} {html.escape(t['btn_approve'])}</button>
+                    </form>
+                  </div>
+                </article>
+                """
+            )
+        approvals_html = f'<div class="tickets-grid">{"".join(ticket_cards)}</div>'
+    else:
+        approvals_html = (
+            f'<article class="card empty-card">'
+            f'<span class="empty-icon" aria-hidden="true">{ICONS["check"]}</span>'
+            f'<div class="card-title">{html.escape(t["awaiting_clear"])}</div>'
+            f"</article>"
+        )
+
+    history_rows = "".join(
+        f"<tr><th><code>{html.escape(str(tk['task_id']))}</code></th>"
+        f"<td>{html.escape(str(tk['project']))}</td>"
+        f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
+        f"<td><span class='source-badge muted'>{html.escape(_no_mid_dot(str(tk['status'])))}</span></td>"
+        f"<td class='num'>{html.escape(str(tk['updated_at']))}</td></tr>"
+        for tk in others[:12]
+    )
+
+    # View 3: System, Pending Pools, GCP Grants, Advisor & AI-Projects Matrix
+    pending_body = (
+        f'<div class="pending-list">{"".join(pending_rows)}</div>'
+        if pending_rows
+        else f'<div class="verdict-reason">{html.escape(t["pending_clear"])}</div>'
+    )
+    pending_card_html = (
+        f'<section class="card pending-strip">'
+        f'<div class="card-head"><h2 class="card-title">{html.escape(t["sec_pending"])}</h2>'
+        f'<span class="status-pill num">{len(pending_rows)}</span></div>'
+        f"{pending_body}</section>"
+    )
+
     actionable_advisor = [
-        item
-        for item in advisor
-        if item.get("kind") != "roi" and str(item.get("command") or "") != "agy-lens"
+        item for item in advisor if item.get("kind") != "roi" and str(item.get("command") or "") != "agy-lens"
     ]
     advisor_rows: list[str] = []
     for item in actionable_advisor:
-        sev = html.escape(str(item.get("severity", "info")))
-        sev_badge = "warn" if sev == "urgent" else ("stale" if sev == "opportunity" else "local")
+        sev = str(item.get("severity", "info"))
+        dot_cls = "warn" if sev == "urgent" else ("info" if sev == "opportunity" else "ok")
         cmd_hint = str(item.get("command") or "")
         run_btn = ""
         if cmd_hint in ("pro wakeup", "ultra wakeup") and wakeup_ready:
             run_btn = (
                 f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">'
                 f"{state_inputs}"
-                f'<button type="submit" class="btn xs primary">{ICONS["bolt"]} {html.escape(t["run_now"])}</button></form>'
+                f'<button type="submit" class="btn primary">{ICONS["bolt"]} {html.escape(t["run_now"])}</button></form>'
             )
         elif cmd_hint in ("pro sync-gcp-credits", "ultra sync-gcp-credits") and gcp_sync_ready:
             run_btn = (
                 f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
                 f"{state_inputs}"
-                f'<button type="submit" class="btn xs primary">{ICONS["refresh"]} {html.escape(t["run_now"])}</button></form>'
+                f'<button type="submit" class="btn primary">{ICONS["refresh"]} {html.escape(t["run_now"])}</button></form>'
             )
 
         if cmd_hint.startswith("https://"):
             cmd_html = f'<div class="adv-cmds"><a class="inline-link" href="{html.escape(cmd_hint)}" target="_blank" rel="noreferrer">{html.escape(cmd_hint)} {ICONS["arrow_up_right"]}</a></div>'
         elif cmd_hint:
             cmd_html = (
-                f'<div class="adv-cmds">'
-                f'<code>{html.escape(cmd_hint)}</code>'
-                f'<button type="button" class="btn xs ghost" onclick="copyText(this, {html.escape(json.dumps(cmd_hint))})">{ICONS["copy"]} {html.escape(t["copy_cmd"])}</button>'
+                f'<div class="adv-cmds"><code>{html.escape(cmd_hint)}</code>'
+                f'<button type="button" class="btn ghost" onclick="copyText(this, {html.escape(json.dumps(cmd_hint))})">{ICONS["copy"]} {html.escape(t["copy_cmd"])}</button>'
                 f"{run_btn}</div>"
             )
         else:
             cmd_html = ""
 
         advisor_rows.append(
-            f"""
-            <div class="adv-row">
-              <div style="min-width:0;flex:1;">
-                <span class="source-badge {sev_badge}">{html.escape(_pick_lang(item, 'pool', is_en))}</span>
-                <div class="adv-title">{html.escape(_pick_lang(item, 'title', is_en))}</div>
-                {cmd_html}
-              </div>
-            </div>
-            """
+            f'<div class="advice-item">'
+            f'<div class="advice-text"><span class="dot {dot_cls}"></span>'
+            f'<span>{html.escape(_pick_lang(item, "title", is_en))}</span></div>'
+            f"{cmd_html}</div>"
         )
     advisor_body = (
-        f'<div class="adv-list">{"".join(advisor_rows)}</div>'
+        f'<div class="advice-list">{"".join(advisor_rows)}</div>'
         if advisor_rows
-        else f'<div style="font-size:12.5px;color:var(--muted);">{html.escape(t["advisor_empty"])}</div>'
+        else f'<div class="verdict-reason">{html.escape(t["advisor_empty"])}</div>'
     )
-
-    # Compact 4-Wheel Status Pills (Right Plate)
-    stack_order = {"antigravity": 0, "agy_lens": 1, "agent_desktop": 2, "apprise": 3}
-    ordered_bridges = sorted(bridges, key=lambda b: stack_order.get(str(b.get("id") or ""), 99))
-    stack_rows: list[str] = []
-    for b in ordered_bridges:
-        tone = html.escape(str(b.get("tone", "muted")))
-        b_name = _pick_lang(b, "name", is_en)
-        b_status = _clean_badge(_pick_lang(b, "status", is_en))
-        b_detail = _pick_lang(b, "detail", is_en)
-        stack_rows.append(
-            f"""
-            <div class="wheel-pill" title="{html.escape(b_detail)}">
-              <span class="wheel-pill-name">{html.escape(b_name)}</span>
-              <span class="source-badge {tone}">{html.escape(b_status)}</span>
-            </div>
-            """
-        )
-
-    # Yellow-Zone Approvals
-    if awaiting:
-        task_cards = []
-        for tk in awaiting:
-            wt_disp = redact_path(str(tk["worktree_path"] or ""), privacy=privacy)
-            task_cards.append(
-                f"""
-                <div class="task-card">
-                  <div class="task-head">
-                    <span class="source-badge stale">{html.escape(tk['pool'])}</span>
-                    <strong>[{html.escape(tk['project'])}] {html.escape(tk['title'])}</strong>
-                    <code>{html.escape(tk['task_id'])}</code>
-                  </div>
-                  <p class="meta"><code>{html.escape(tk['branch_name'])}</code> @ <code>{html.escape(tk['head_sha'][:8])}</code> · Worktree: <code>{html.escape(wt_disp)}</code></p>
-                  <details class="mwg-acc" open>
-                    <summary><span class="sum-left">{html.escape(t['diff_verify'])}</span></summary>
-                    <div class="acc-body"><pre>{html.escape(tk['diff_stat'] or '')}\n\n--- VERIFY ---\n{html.escape(tk['verify_output'] or '')}</pre></div>
-                  </details>
-                  <div class="actions">
-                    <form method="POST" action="/api/approve" style="display:inline">
-                      {state_inputs}
-                      <input type="hidden" name="task_id" value="{html.escape(tk['task_id'])}" />
-                      <button class="btn primary" type="submit">{ICONS['check']} {html.escape(t['btn_approve'])}</button>
-                    </form>
-                    <form method="POST" action="/api/revise" class="revise-form">
-                      {state_inputs}
-                      <input type="hidden" name="task_id" value="{html.escape(tk['task_id'])}" />
-                      <input type="text" name="note" placeholder="{html.escape(t['placeholder_revise'])}" />
-                      <button class="btn" type="submit">{html.escape(t['btn_revise'])}</button>
-                    </form>
-                  </div>
-                </div>
-                """
-            )
-        gate_section = f"""
-        <section style="margin-bottom:14px;">
-          <div class="gate-bar">
-            <span class="gate-label">{html.escape(t['sec_awaiting'])}</span>
-            <span class="count-pill warn">{len(awaiting)}</span>
-          </div>
-          {"".join(task_cards)}
-        </section>
-        """
-    else:
-        gate_section = f"""
-        <div class="gate-bar">
-          <span class="gate-label">{html.escape(t['sec_awaiting'])}</span>
-          <span class="source-badge live">{html.escape(t['awaiting_clear'])}</span>
-        </div>
-        """
 
     repo_rows = "".join(
-        f"<tr><th>{html.escape(r['project'])}</th>"
-        f"<td data-col='{html.escape(t['th_path'])}'><code>{html.escape(redact_path(r['local_path'], privacy=privacy))}</code></td>"
-        f"<td data-col='{html.escape(t['th_summary'])}'>{html.escape(r['summary'])}</td>"
-        f"<td data-col='{html.escape(t['th_updated'])}' class='num'>{html.escape(r['updated'])}</td></tr>"
+        f"<tr><th>{html.escape(str(r['project']))}</th>"
+        f"<td><code>{html.escape(redact_path(str(r['local_path']), privacy=privacy))}</code></td>"
+        f"<td>{html.escape(_no_mid_dot(str(r['summary'])))}</td>"
+        f"<td class='num'>{html.escape(str(r['updated']))}</td></tr>"
         for r in repos
-    )
-    history_rows = "".join(
-        f"<tr><th><code>{html.escape(tk['task_id'])}</code></th>"
-        f"<td data-col='{html.escape(t['th_proj'])}'>{html.escape(tk['project'])}</td>"
-        f"<td data-col='{html.escape(t['th_title'])}'>{html.escape(tk['title'])}</td>"
-        f"<td data-col='{html.escape(t['th_status'])}'><span class='source-badge muted'>{html.escape(tk['status'])}</span></td>"
-        f"<td data-col='{html.escape(t['th_updated'])}' class='num'>{html.escape(tk['updated_at'])}</td></tr>"
-        for tk in others[:12]
     )
 
     secret_placeholder = "已配置（留空保持不变）" if not is_en else "Configured (leave blank to keep)"
@@ -2600,7 +2509,7 @@ def render_cockpit_page(
     budget_val = f"{runtime.paid_api_monthly_usd:g}" if runtime.paid_api_monthly_usd > 0 else ""
 
     test_alert_btn = (
-        f'<button type="button" class="btn xs" onclick="sendTestAlert(this, \'/api/notify-test\')">{ICONS["bell"]} {html.escape(t["btn_test_push"])}</button>'
+        f'<button type="button" class="btn" onclick="sendTestAlert(this, \'/api/notify-test\')">{ICONS["bell"]} {html.escape(t["btn_test_push"])}</button>'
         if runtime.notify_enabled
         else ""
     )
@@ -2647,9 +2556,10 @@ def render_cockpit_page(
 
     privacy_icon = ICONS["eye_off"] if privacy else ICONS["eye"]
     privacy_label = t["btn_privacy_off"] if privacy else t["btn_privacy_on"]
+    nav_badge_html = f'<span class="nav-badge num">{len(awaiting)}</span>' if awaiting else ""
 
     return f"""<!doctype html>
-<html lang="{ 'en' if is_en else 'zh-CN' }">
+<html lang="{'en' if is_en else 'zh-CN'}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -2678,23 +2588,35 @@ def render_cockpit_page(
 <body>
 <header id="lgTopbar" class="topbar">
   <div class="lg-content topbar-inner">
-    <div class="brand">
-      <div class="brand-mark">{ICONS['bolt']}</div>
-      <h1>{html.escape(t['page_title'])}</h1>
-      <span class="runtime-pill">{html.escape(runtime_tag)}</span>
+    <div class="brand" title="{html.escape(runtime_tag)}">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h1 class="brand-title">{html.escape(t['brand_short'])}</h1>
     </div>
+
+    <div id="navSeg" class="nav-seg" role="tablist" aria-label="Primary Navigation">
+      <button type="button" id="tab-overview" role="tab" aria-selected="true" aria-controls="view-overview" data-value="overview" aria-pressed="true">
+        <span>{html.escape(t['nav_overview'])}</span>
+      </button>
+      <button type="button" id="tab-approval" role="tab" aria-selected="false" aria-controls="view-approval" data-value="approval" aria-pressed="false">
+        <span>{html.escape(t['nav_approval'])}</span>{nav_badge_html}
+      </button>
+      <button type="button" id="tab-system" role="tab" aria-selected="false" aria-controls="view-system" data-value="system" aria-pressed="false">
+        <span>{html.escape(t['nav_system'])}</span>
+      </button>
+    </div>
+
     <div class="toolbar">
-      <form method="POST" action="/api/refresh-telemetry" data-async="1" style="margin:0">
+      <form method="POST" action="/api/refresh-telemetry" data-async="1" style="margin:0;display:inline-flex;">
         {state_inputs}
-        <span class="lg-press-wrap"><button id="btnRefresh" class="btn" type="submit">{ICONS['refresh']} <span>{html.escape(t['btn_refresh'])}</span></button></span>
+        <span class="lg-press-wrap"><button id="btnRefresh" class="icon-btn" type="submit" title="{html.escape(t['btn_refresh'])}" aria-label="{html.escape(t['btn_refresh'])}">{ICONS['refresh']}</button></span>
       </form>
-      <span class="lg-press-wrap"><button class="btn" type="button" onclick="openSettingsModal()">{ICONS['sliders']} <span>{html.escape(t['btn_settings'])}</span></button></span>
-      <a class="btn ghost" href="/?privacy={next_privacy}&lang={use_lang}">{privacy_icon} <span>{html.escape(privacy_label)}</span></a>
-      <div id="lgLangSeg" class="lg-lang-seg" role="group" aria-label="Language" data-current="{use_lang}" data-privacy="{priv_val}">
+      <span class="lg-press-wrap"><button class="icon-btn" type="button" onclick="openSettingsModal()" title="{html.escape(t['btn_settings'])}" aria-label="{html.escape(t['btn_settings'])}">{ICONS['sliders']}</button></span>
+      <span class="lg-press-wrap"><a class="icon-btn" data-active="{'1' if privacy else '0'}" href="/?privacy={next_privacy}&lang={use_lang}" title="{html.escape(privacy_label)}" aria-label="{html.escape(privacy_label)}">{privacy_icon}</a></span>
+      <div id="lgLangSeg" class="lang-seg" role="group" aria-label="Language" data-current="{use_lang}" data-privacy="{priv_val}">
         <button type="button" data-value="zh" aria-pressed="{'true' if use_lang == 'zh' else 'false'}">中</button>
         <button type="button" data-value="en" aria-pressed="{'true' if use_lang == 'en' else 'false'}">EN</button>
       </div>
-      <span class="lg-press-wrap"><button class="btn ghost" type="button" id="themeBtn" onclick="toggleTheme()" title="{html.escape(t['btn_theme_title'])}" aria-label="{html.escape(t['btn_theme_title'])}">{ICONS['sun']}{ICONS['moon']}</button></span>
+      <span class="lg-press-wrap"><button class="icon-btn" type="button" id="themeBtn" onclick="toggleTheme()" title="{html.escape(t['btn_theme_title'])}" aria-label="{html.escape(t['btn_theme_title'])}">{ICONS['sun']}{ICONS['moon']}</button></span>
     </div>
   </div>
 </header>
@@ -2702,75 +2624,80 @@ def render_cockpit_page(
 <main class="wrap">
   {banner_html}
 
-  <div class="vb-hero">
-    <section class="vb-card">
-      <div class="plate-head">
-        <h2 class="plate-title">{html.escape(t['sec_gauges'])}</h2>
-        <span style="font-size:11.5px;color:var(--muted);">{html.escape(runtime_tag)}</span>
+  <section id="view-overview" class="view is-active" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="hero">
+      <section class="card gauges-card">
+        <div class="card-head">
+          <span class="card-kicker">{html.escape(t['sec_gauges'])}</span>
+          <span class="status-pill"><span class="dot ok"></span><span>{html.escape(t['live_tag'])}</span></span>
+        </div>
+        <div class="gauges-grid">{gauges_html}</div>
+      </section>
+      {verdict_card_html}
+    </div>
+
+    {widgets_section_html}
+
+    <div id="statusDock" class="dock" role="contentinfo">
+      <div class="lg-content dock-inner">
+        <div class="dock-pills">{''.join(dock_pills)}</div>
+        <div class="dock-right">
+          <span class="app-ver num">v{html.escape(__version__)}</span>
+          <span class="lg-press-wrap"><button type="button" class="btn ghost" id="btnCheckUpdate" onclick="checkForUpdates(true)">{ICONS['download']} <span>{html.escape(t['btn_check_update'])}</span></button></span>
+          <a class="inline-link" href="{html.escape(GITHUB_REPO_URL)}" target="_blank" rel="noreferrer">{html.escape(t['github_repo'])} {ICONS['arrow_up_right']}</a>
+        </div>
       </div>
-      <div class="vb-gauges">{gauges_html}</div>
-    </section>
-    {verdict_plate_html}
-  </div>
-
-  {waterline_html}
-
-  <section class="vb-tiles" aria-label="{html.escape(t['sec_pools'])}">
-    {''.join(tile_cards)}
+    </div>
   </section>
 
-  {pending_strip_html}
-
-  <div class="vb-bottom">
-    <section class="vb-card">
-      <div class="plate-head">
-        <h2 class="plate-title">{html.escape(t['sec_advisor'])} <span class="count-pill">{len(actionable_advisor)}</span></h2>
-      </div>
-      {advisor_body}
-      {grants_accordion_html}
-    </section>
-
-    <section class="vb-card">
-      <div class="plate-head">
-        <h2 class="plate-title">{html.escape(t['sec_wheels'])} <span class="count-pill">{len(ordered_bridges)}</span></h2>
-      </div>
-      <div class="wheel-pills">{''.join(stack_rows)}</div>
-    </section>
-  </div>
-
-  {gate_section}
-
-  <details class="mwg-acc" {'open' if others else ''}>
-    <summary><span class="sum-left">{html.escape(t['sec_history'])}</span><span class="count-pill">{len(others)}</span></summary>
-    <div class="acc-body">
-      <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_history'])}">
-        <table>
-          <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead>
-          <tbody>{history_rows or f'<tr><td colspan="5">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
-        </table>
-      </div>
+  <section id="view-approval" class="view" role="tabpanel" aria-labelledby="tab-approval">
+    <div class="stack">
+      {approvals_html}
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">{html.escape(t['sec_history'])}</h2>
+          <span class="status-pill num">{len(others)}</span>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_history'])}">
+          <table>
+            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead>
+            <tbody>{history_rows or f'<tr><td colspan="5">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
+          </table>
+        </div>
+      </section>
     </div>
-  </details>
+  </section>
 
-  <details class="mwg-acc">
-    <summary><span class="sum-left">{html.escape(t['sec_matrix'])}</span><span class="count-pill">{len(repos)}</span></summary>
-    <div class="acc-body">
-      <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_matrix'])}">
-        <table>
-          <thead><tr><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_path'])}</th><th>{html.escape(t['th_summary'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead>
-          <tbody>{repo_rows or f'<tr><td colspan="4">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
-        </table>
+  <section id="view-system" class="view" role="tabpanel" aria-labelledby="tab-system">
+    <div class="stack">
+      <div class="sys-grid">
+        <div class="sys-left">
+          {pending_card_html}
+          {grants_card_html}
+        </div>
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">{html.escape(t['sec_advisor'])}</h2>
+            <span class="status-pill num">{len(actionable_advisor)}</span>
+          </div>
+          {advisor_body}
+        </section>
       </div>
-    </div>
-  </details>
 
-  <footer class="cockpit-footer">
-    <span>v{html.escape(__version__)} · {html.escape(t['footer_left'])}</span>
-    <div class="footer-right">
-      <button type="button" class="btn xs ghost" id="btnCheckUpdate" onclick="checkForUpdates(true)">{ICONS['download']} <span>{html.escape(t['btn_check_update'])}</span></button>
-      <a class="inline-link" href="{html.escape(GITHUB_REPO_URL)}" target="_blank" rel="noreferrer">{html.escape(t['github_repo'])} {ICONS['arrow_up_right']}</a>
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">{html.escape(t['sec_matrix'])}</h2>
+          <span class="status-pill num">{len(repos)}</span>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_matrix'])}">
+          <table>
+            <thead><tr><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_path'])}</th><th>{html.escape(t['th_summary'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead>
+            <tbody>{repo_rows or f'<tr><td colspan="4">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
+          </table>
+        </div>
+      </section>
     </div>
-  </footer>
+  </section>
 </main>
 
 <aside id="updatePrompt" class="update-prompt" role="region" aria-label="Update Available">
@@ -2785,8 +2712,8 @@ def render_cockpit_page(
   <div class="star-desc" id="updatePromptDesc"></div>
   <div class="star-actions">
     <a class="inline-link" id="updateDiffLink" href="{html.escape(GITHUB_REPO_URL)}" target="_blank" rel="noreferrer" style="margin-right:auto;">{html.escape(t['upd_view_diff'])} {ICONS['arrow_up_right']}</a>
-    <button type="button" class="btn xs ghost" onclick="dismissUpdatePrompt(true)">{html.escape(t['upd_later'])}</button>
-    <button type="button" class="btn xs update-cta" id="updateActionBtn" onclick="runSelfUpdate()">{html.escape(t['upd_now'])}</button>
+    <button type="button" class="btn ghost" onclick="dismissUpdatePrompt(true)">{html.escape(t['upd_later'])}</button>
+    <button type="button" class="btn update-cta" id="updateActionBtn" onclick="runSelfUpdate()">{html.escape(t['upd_now'])}</button>
   </div>
 </aside>
 
@@ -2800,39 +2727,39 @@ def render_cockpit_page(
   </div>
   <div class="star-desc" id="starPromptDesc">{html.escape(t['star_prompt_desc'])}</div>
   <div class="star-actions" id="starPromptActions">
-    <button type="button" class="btn xs ghost" onclick="dismissStarPrompt()">{html.escape(t['star_dismiss'])}</button>
-    <button type="button" class="btn xs star-cta" id="starActionBtn" onclick="starInPlace()">{html.escape(t['star_cta'])}</button>
+    <button type="button" class="btn ghost" onclick="dismissStarPrompt()">{html.escape(t['star_dismiss'])}</button>
+    <button type="button" class="btn star-cta" id="starActionBtn" onclick="starInPlace()">{html.escape(t['star_cta'])}</button>
   </div>
 </aside>
 
-<div id="toast" class="toast" role="status"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <dialog id="settingsModal" closedby="any" aria-labelledby="settingsModalTitle">
   <div class="dlg-head">
-    <h2 id="settingsModalTitle" style="margin:0;font-size:16.5px;">{html.escape(t['modal_title'])}</h2>
-    <button type="button" class="btn xs ghost" onclick="document.getElementById('settingsModal').close()" aria-label="{html.escape(t['btn_cancel'])}">{ICONS['close']}</button>
+    <h2 id="settingsModalTitle" class="card-title">{html.escape(t['modal_title'])}</h2>
+    <button type="button" class="btn ghost" onclick="document.getElementById('settingsModal').close()" aria-label="{html.escape(t['btn_cancel'])}">{ICONS['close']}</button>
   </div>
-  <div class="tile-detail">{html.escape(t['modal_desc'])}</div>
+  <div class="dlg-desc">{html.escape(t['modal_desc'])}</div>
   <div class="presets">
     <span>{html.escape(t['preset_label'])}</span>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(10)">Pro ($10)</button>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(30)">3月累积 ($30)</button>
-    <button type="button" class="btn xs" onclick="setBudgetPreset(100)">高档 ($100)</button>
+    <button type="button" class="btn" onclick="setBudgetPreset(10)">Pro ($10)</button>
+    <button type="button" class="btn" onclick="setBudgetPreset(30)">3M ($30)</button>
+    <button type="button" class="btn" onclick="setBudgetPreset(100)">$100</button>
   </div>
   <form method="POST" action="/api/settings">
     {state_inputs}
     <div class="form-grid">
       <div class="field">
-        <label>{html.escape(t['lbl_budget'])}</label>
+        <label for="inp_budget">{html.escape(t['lbl_budget'])}</label>
         <input id="inp_budget" type="number" step="0.01" min="0" name="PAID_API_MONTHLY_USD" value="{html.escape(budget_val)}" placeholder="10" />
       </div>
       <div class="field">
-        <label>{html.escape(t['lbl_ext_used'])}</label>
+        <label for="inp_ext">{html.escape(t['lbl_ext_used'])}</label>
         <input id="inp_ext" type="number" step="0.01" min="0" name="PAID_API_EXTERNAL_USED_USD" value="{runtime.paid_api_external_used_usd:g}" />
       </div>
       <div class="field full">
-        <label>{html.escape(t['lbl_rem_quick'])}</label>
-        <input id="inp_rem_quick" type="number" step="0.01" min="0" placeholder="e.g. 50.00" oninput="syncExternalFromRemaining()" />
+        <label for="inp_rem_quick">{html.escape(t['lbl_rem_quick'])}</label>
+        <input id="inp_rem_quick" type="number" step="0.01" min="0" placeholder="e.g. 10.00" oninput="syncExternalFromRemaining()" />
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_flow_cap'])}</label>
@@ -2870,7 +2797,7 @@ def render_cockpit_page(
         <input type="password" name="TELEGRAM_CHAT_ID" value="" placeholder="{html.escape(secret_placeholder if runtime.telegram_chat_id else empty_placeholder)}" autocomplete="off" />
       </div>
     </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+    <div class="dlg-actions">
       <button type="button" class="btn ghost" onclick="document.getElementById('settingsModal').close()">{html.escape(t['btn_cancel'])}</button>
       <button type="submit" class="btn primary">{html.escape(t['btn_save'])}</button>
     </div>
@@ -2893,18 +2820,36 @@ function resolveTheme() {{
 
 const initTheme = resolveTheme();
 const topbarEl = document.getElementById('lgTopbar');
+const navEl = document.getElementById('navSeg');
+const langEl = document.getElementById('lgLangSeg');
+const dockEl = document.getElementById('statusDock');
+const wakeEl = document.getElementById('wakeGlass');
+
 const topbarGlass = topbarEl ? mountGlass(topbarEl, {{
   preset: 'toolbar',
   theme: initTheme,
   lightAngle: 225,
   reflection: 0.8,
-  radius: 20,
+  radius: 30,
   edgeWidth: 12,
   displacement: 7,
   blur: 1.5,
 }}) : null;
 
-const langEl = document.getElementById('lgLangSeg');
+const initView = ['overview', 'approval', 'system'].includes(window.location.hash.replace('#', ''))
+  ? window.location.hash.replace('#', '')
+  : 'overview';
+
+const navSeg = navEl ? mountSegmented(navEl, {{
+  value: initView,
+  trackRim: true,
+  liftPx: 2,
+  glass: {{ theme: initTheme, lightAngle: 225, reflection: 0.8, dispersion: 1.35 }},
+  onChange(val) {{
+    window.switchView(val);
+  }},
+}}) : null;
+
 const langSeg = langEl ? mountSegmented(langEl, {{
   value: langEl.dataset.current || 'zh',
   trackRim: true,
@@ -2915,18 +2860,46 @@ const langSeg = langEl ? mountSegmented(langEl, {{
   onChange(val) {{
     const priv = langEl.dataset.privacy || '0';
     setTimeout(() => {{
-      window.location.href = `/?privacy=${{encodeURIComponent(priv)}}&lang=${{encodeURIComponent(val)}}`;
+      window.location.href = `/?privacy=${{encodeURIComponent(priv)}}&lang=${{encodeURIComponent(val)}}${{window.location.hash}}`;
     }}, 170);
   }},
+}}) : null;
+
+const dockGlass = dockEl ? mountGlass(dockEl, {{
+  preset: 'toolbar',
+  theme: initTheme,
+  lightAngle: 225,
+  reflection: 0.8,
+  radius: 26,
+  edgeWidth: 11,
+  displacement: 6,
+  blur: 1.25,
+}}) : null;
+
+const wakeGlass = wakeEl ? mountGlass(wakeEl, {{
+  preset: 'button',
+  theme: initTheme,
+  lightAngle: 225,
+  reflection: 0.8,
+  radius: 20,
+  edgeWidth: 9,
+  displacement: 5,
+  blur: 1.25,
 }}) : null;
 
 const pressHandles = Array.from(document.querySelectorAll('.lg-press-wrap')).map((el) =>
   mountPressMotion(el, {{ travelPx: 2.5 }})
 );
 
+window.__lgOn = true;
+document.documentElement.classList.add('lg-on');
+
 function syncGlassTheme(nextTheme) {{
   const theme = nextTheme === 'dark' || nextTheme === 'light' ? nextTheme : resolveTheme();
   if (topbarGlass) topbarGlass.update({{ theme }});
+  if (dockGlass) dockGlass.update({{ theme }});
+  if (wakeGlass) wakeGlass.update({{ theme }});
+  if (navSeg) navSeg.updateGlass({{ theme }});
   if (langSeg) langSeg.updateGlass({{ theme }});
 }}
 
@@ -2934,8 +2907,17 @@ window.addEventListener('fleet-theme-change', (ev) => syncGlassTheme(ev.detail &
 if (window.matchMedia) {{
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncGlassTheme());
 }}
+window.addEventListener('hashchange', () => {{
+  const h = window.location.hash.replace('#', '');
+  if (navSeg && ['overview', 'approval', 'system'].includes(h)) {{
+    navSeg.select(h, {{ notify: false }});
+  }}
+}});
 window.addEventListener('beforeunload', () => {{
   if (topbarGlass) topbarGlass.destroy();
+  if (dockGlass) dockGlass.destroy();
+  if (wakeGlass) wakeGlass.destroy();
+  if (navSeg) navSeg.destroy();
   if (langSeg) langSeg.destroy();
   pressHandles.forEach((p) => p.destroy());
 }});
