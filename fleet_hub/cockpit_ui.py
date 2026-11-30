@@ -2367,15 +2367,22 @@ def render_cockpit_page(
         if pool_id == "paid_gemini_api":
             paid_meta = p.get("meta") or {}
             g_cur = str(paid_meta.get("currency_symbol") or "$")
+            fx = float(paid_meta.get("fx_units_per_usd") or 1.0) or 1.0
             paid_local_used = float(paid_meta.get("local_used_usd") or 0.0)
             grants = paid_meta.get("grants") or []
             if isinstance(grants, list) and grants:
-                def _fmt_grant(v: float) -> str:
-                    return f"{g_cur}{v:,.0f}" if g_cur in ("¥", "₩") and abs(v - round(v)) < 1e-6 else f"{g_cur}{v:,.2f}"
+                def _fmt_grant_usd(g_obj: dict[str, Any], key: str) -> str:
+                    usd_key = f"{key}_usd"
+                    v_usd = float(g_obj[usd_key]) if g_obj.get(usd_key) is not None else round(float(g_obj.get(key, 0)) / fx, 2)
+                    if g_cur == "$":
+                        return f"${v_usd:,.2f}"
+                    v_nat = float(g_obj.get(key, 0))
+                    nat_txt = f"{g_cur}{v_nat:,.0f}" if g_cur in ("¥", "₩") and abs(v_nat - round(v_nat)) < 1e-6 else f"{g_cur}{v_nat:,.2f}"
+                    return f"${v_usd:,.2f} ({nat_txt})"
 
                 g_rows = "".join(
-                    f"<tr><th class='num'>{html.escape(_fmt_grant(float(g.get('remaining', 0))))} / {html.escape(_fmt_grant(float(g.get('original', 0))))}</th>"
-                    f"<td data-col='{html.escape('已扣' if not is_en else 'Used')}' class='num'>-{html.escape(_fmt_grant(float(g.get('used', 0))))}</td>"
+                    f"<tr><th class='num'>{html.escape(_fmt_grant_usd(g, 'remaining'))} / {html.escape(_fmt_grant_usd(g, 'original'))}</th>"
+                    f"<td data-col='{html.escape('已扣' if not is_en else 'Used')}' class='num'>-${float(g.get('used_usd') if g.get('used_usd') is not None else round(float(g.get('used', 0)) / fx, 2)):,.2f}</td>"
                     f"<td data-col='{html.escape('到期日' if not is_en else 'Expires')}' class='num'>{html.escape(str(g.get('end_date') or '-'))}</td></tr>"
                     for g in grants
                 )

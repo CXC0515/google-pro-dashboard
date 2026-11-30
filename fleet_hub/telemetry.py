@@ -310,14 +310,15 @@ def sync_gcp_credits_live(db: FleetDB, login_mode: bool = False) -> tuple[bool, 
     status = parsed.get("status")
     if status == "ok":
         db.set_meta("telemetry_gcp_credits_json", json.dumps(parsed, ensure_ascii=False))
-        db.sync_pool_budget("paid_gemini_api", float(parsed.get("original_total") or 0.0))
-        invalidate_telemetry_cache()
         cur = str(parsed.get("currency_symbol") or "$")
-        rem = float(parsed["remaining_total"])
-        orig = float(parsed["original_total"])
-        used = float(parsed["used_total"])
+        rem_usd = float(parsed.get("remaining_usd") if parsed.get("remaining_usd") is not None else parsed["remaining_total"])
+        orig_usd = float(parsed.get("original_usd") if parsed.get("original_usd") is not None else parsed["original_total"])
+        used_usd = float(parsed.get("used_usd") if parsed.get("used_usd") is not None else parsed["used_total"])
+        db.sync_pool_budget("paid_gemini_api", orig_usd)
+        invalidate_telemetry_cache()
         cnt = int(parsed["active_grants_count"])
-        return True, f"已自动同步 GCP 赠金账单（{cnt} 笔生效）：剩余 {_fmt_amt(rem, cur)} / {_fmt_amt(orig, cur)}（已扣 {_fmt_amt(used, cur)}）", parsed
+        native_note = f"（原账单 {_fmt_amt(float(parsed['remaining_total']), cur)}）" if cur != "$" else ""
+        return True, f"已自动同步 GCP 赠金账单（{cnt} 笔生效）：约 ${rem_usd:,.2f} / ${orig_usd:,.2f}（已扣 ${used_usd:,.2f}）{native_note}", parsed
     if status == "needs_login":
         return False, "Google Cloud 浏览器会话未登录或已过期，请终端运行一次 `pro gcp-login` 后重试", parsed
     return False, f"GCP 账单读取未完成: {parsed.get('reason') or status}", parsed
@@ -340,24 +341,34 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
             gcp = None
         if isinstance(gcp, dict) and gcp.get("status") == "ok":
             cur = str(gcp.get("currency_symbol") or "$")
+            fx = float(gcp.get("fx_units_per_usd") or 1.0)
+            if fx <= 0:
+                fx = 1.0
 
-            def _fmt(val: float) -> str:
+            def _fmt_native(val: float) -> str:
                 return f"{cur}{val:,.0f}" if cur in ("¥", "₩") and abs(val - round(val)) < 1e-6 else f"{cur}{val:,.2f}"
 
-            rem = float(gcp.get("remaining_total") or 0.0)
-            orig = float(gcp.get("original_total") or 0.0)
-            used = float(gcp.get("used_total") or 0.0)
+            rem_native = float(gcp.get("remaining_total") or 0.0)
+            orig_native = float(gcp.get("original_total") or 0.0)
+            used_native = float(gcp.get("used_total") or 0.0)
+            rem = float(gcp.get("remaining_usd") if gcp.get("remaining_usd") is not None else round(rem_native / fx, 2))
+            orig = float(gcp.get("original_usd") if gcp.get("original_usd") is not None else round(orig_native / fx, 2))
+            used = float(gcp.get("used_usd") if gcp.get("used_usd") is not None else round(used_native / fx, 2))
             cnt = int(gcp.get("active_grants_count") or 0)
             eg = gcp.get("earliest_grant") or {}
             pct = max(0.0, min(100.0, (rem / max(orig, 0.01)) * 100.0))
             tone = "warn" if pct < 15.0 else "live"
+            eg_usd = float(eg.get("remaining_usd") if eg.get("remaining_usd") is not None else round(float(eg.get("remaining") or 0.0) / fx, 2)) if isinstance(eg, dict) else 0.0
+            prefix = "≈ " if cur != "$" else ""
+            native_tag = f"（原 {_fmt_native(rem_native)}）" if cur != "$" else ""
+            native_tag_en = f" ({_fmt_native(rem_native)})" if cur != "$" else ""
             exp_note = (
-                f" / 最近到期: {_fmt(float(eg['remaining']))} ({eg['end_date']})"
+                f" / 最近到期: {prefix}${eg_usd:,.2f} ({eg['end_date']})"
                 if isinstance(eg, dict) and eg.get("end_date")
                 else ""
             )
             exp_note_en = (
-                f" / Next expiry: {_fmt(float(eg['remaining']))} ({eg['end_date']})"
+                f" / Next expiry: {prefix}${eg_usd:,.2f} ({eg['end_date']})"
                 if isinstance(eg, dict) and eg.get("end_date")
                 else ""
             )
@@ -370,18 +381,20 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
                 "badge": f"🟢 GCP 账单 {cnt} 笔生效",
                 "badge_en": f"🟢 GCP Grants {cnt} active",
                 "badge_tone": tone,
-                "primary": f"剩余 {_fmt(rem)} / {_fmt(orig)}",
-                "primary_en": f"{_fmt(rem)} / {_fmt(orig)} left",
-                "detail": f"总已扣 {_fmt(used)}（含 VPS / 云服务 / API）{exp_note}{local_note}",
-                "detail_en": f"{_fmt(used)} spent (VPS / Cloud / API){exp_note_en}{local_note_en}",
+                "primary": f"剩余 {prefix}${rem:,.2f} / ${orig:,.2f}",
+                "primary_en": f"{prefix}${rem:,.2f} / ${orig:,.2f} left",
+                "detail": f"总已扣 ${used:,.2f}{native_tag}{exp_note}{local_note}",
+                "detail_en": f"${used:,.2f} spent{native_tag_en}{exp_note_en}{local_note_en}",
                 "pct": pct,
                 "meta": {
                     "gcp_synced": True,
                     "currency_symbol": cur,
+                    "fx_units_per_usd": fx,
                     "local_used_usd": local_usd,
                     "used_usd": used,
                     "remaining_usd": rem,
                     "budget_usd": orig,
+                    "remaining_native": rem_native,
                     "earliest_grant": eg,
                     "grants": gcp.get("grants") or [],
                 },

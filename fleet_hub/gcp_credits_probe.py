@@ -21,6 +21,34 @@ CN_DATE_RE = re.compile(r"(\d{4})\D+(\d{1,2})\D+(\d{1,2})")
 
 CURRENCY_PREFIX_RE = re.compile(r"(HK\$|NT\$|US\$|CA\$|AU\$|A\$|S\$|R\$|JP¥|CN¥|[¥￥€£₩₹$])")
 
+# Approximate units per 1 USD (overridable via GCP_FX_PER_USD env var).
+DEFAULT_UNITS_PER_USD: dict[str, float] = {
+    "$": 1.0,
+    "¥": 158.2,
+    "€": 0.92,
+    "£": 0.79,
+    "HK$": 7.78,
+    "NT$": 32.5,
+    "CA$": 1.40,
+    "A$": 1.54,
+    "AU$": 1.54,
+    "S$": 1.34,
+    "₩": 1400.0,
+    "₹": 84.5,
+}
+
+
+def _units_per_usd(symbol: str) -> float:
+    override = os.environ.get("GCP_FX_PER_USD", "").strip()
+    if override:
+        try:
+            val = float(override)
+            if val > 0:
+                return val
+        except ValueError:
+            pass
+    return DEFAULT_UNITS_PER_USD.get(symbol, 1.0)
+
 
 def _detect_currency_symbol(text: str) -> str:
     cleaned = text.replace("\u00a0", " ").strip()
@@ -136,12 +164,25 @@ def parse_gcp_credits_table(
     expiring = [g for g in grants if g["remaining"] > 0 and isinstance(g["days_left"], int)]
     earliest_grant = min(expiring, key=lambda g: g["days_left"]) if expiring else None
 
+    sym = detected_symbol or "$"
+    fx = _units_per_usd(sym)
+    for g in grants:
+        g["remaining_usd"] = round(g["remaining"] / fx, 2)
+        g["original_usd"] = round(g["original"] / fx, 2)
+        g["used_usd"] = round(g["used"] / fx, 2)
+    if earliest_grant is not None:
+        earliest_grant["remaining_usd"] = round(earliest_grant["remaining"] / fx, 2)
+
     return {
         "status": "ok",
-        "currency_symbol": detected_symbol or "$",
+        "currency_symbol": sym,
+        "fx_units_per_usd": fx,
         "remaining_total": remaining_total,
         "original_total": original_total,
         "used_total": used_total,
+        "remaining_usd": round(remaining_total / fx, 2),
+        "original_usd": round(original_total / fx, 2),
+        "used_usd": round(used_total / fx, 2),
         "active_grants_count": len(grants),
         "earliest_grant": earliest_grant,
         "grants": sorted(grants, key=lambda g: (g["end_date"] or "9999-12-31", g["remaining"])),

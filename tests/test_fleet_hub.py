@@ -1693,18 +1693,19 @@ class TestProDashboardV1(unittest.TestCase):
         parsed = parse_gcp_credits_table(headers, rows, now=datetime(2026, 11, 30, tzinfo=timezone.utc))
         self.assertEqual(parsed["currency_symbol"], "¥")
         self.assertAlmostEqual(parsed["remaining_total"], 49045.0)
+        self.assertAlmostEqual(parsed["remaining_usd"], 310.02, places=1)
 
         with tempfile.TemporaryDirectory(prefix="gcp-jpy-") as td:
             db = FleetDB(Path(td) / "test.sqlite")
             db.set_meta("telemetry_gcp_credits_json", json.dumps(parsed, ensure_ascii=False))
             card = _probe_paid_api(db)
-            self.assertIn("¥49,045", card["primary"])
+            self.assertIn("$310.02", card["primary"])
+            self.assertIn("¥49,045", card["detail"])
             self.assertNotIn("$49,045", card["primary"])
-            self.assertNotIn("$49045", card["primary"])
 
             advice = build_burn_recommendations([card], secrets=RuntimeSecrets())
             joined_adv = json.dumps(advice, ensure_ascii=False)
-            self.assertIn("¥49,045", joined_adv)
+            self.assertIn("$310.02", joined_adv)
             self.assertNotIn("$49,045", joined_adv)
 
 
