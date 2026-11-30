@@ -134,7 +134,7 @@ def _resolve_profile_dir() -> tuple[Path, str]:
     """Locate usable Chrome/Playwright Google session profile across macOS/Linux."""
     dedicated = Path.home() / ".config" / "google-pro-dashboard" / "gcp-profile"
     if (dedicated / "Default").exists() or (dedicated / "Cookies").exists():
-        return dedicated, "chromium"
+        return dedicated, ("chrome" if platform.system() == "Darwin" else "chromium")
 
     try:
         from gflow_cli import profile_store
@@ -225,11 +225,27 @@ async def _run_probe(login_mode: bool = False) -> dict[str, Any]:
 
     with _optional_lease(profile_dir):
         async with async_playwright() as pw:
-            try:
-                ctx = await pw.chromium.launch_persistent_context(**launch_kwargs)
-            except Exception:
-                launch_kwargs.pop("channel", None)
-                ctx = await pw.chromium.launch_persistent_context(**launch_kwargs)
+            ctx = None
+            last_exc: Exception | None = None
+            channels_to_try = [channel] if channel and channel != "chromium" else []
+            if platform.system() == "Darwin":
+                for c in ("chrome", "msedge"):
+                    if c not in channels_to_try:
+                        channels_to_try.append(c)
+            channels_to_try.append("")
+            for ch in channels_to_try:
+                attempt_kwargs = dict(launch_kwargs)
+                if ch:
+                    attempt_kwargs["channel"] = ch
+                else:
+                    attempt_kwargs.pop("channel", None)
+                try:
+                    ctx = await pw.chromium.launch_persistent_context(**attempt_kwargs)
+                    break
+                except Exception as exc:
+                    last_exc = exc
+            if ctx is None:
+                raise last_exc or RuntimeError("Failed to launch browser context")
 
             try:
                 page = await ctx.new_page()

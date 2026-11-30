@@ -1670,6 +1670,20 @@ class TestProDashboardV1(unittest.TestCase):
                 with _optional_lease(Path(td)):
                     raise ValueError("real inner error")
 
+    def test_gcp_profile_uses_chrome_channel_on_macos(self) -> None:
+        from fleet_hub.gcp_credits_probe import _resolve_profile_dir
+
+        with tempfile.TemporaryDirectory(prefix="gcp-home-") as td:
+            fake_home = Path(td)
+            (fake_home / ".config" / "google-pro-dashboard" / "gcp-profile" / "Default").mkdir(parents=True)
+            with (
+                mock.patch("fleet_hub.gcp_credits_probe.Path.home", return_value=fake_home),
+                mock.patch("fleet_hub.gcp_credits_probe.platform.system", return_value="Darwin"),
+            ):
+                pdir, ch = _resolve_profile_dir()
+            self.assertEqual(ch, "chrome")
+            self.assertTrue(str(pdir).endswith("gcp-profile"))
+
 
 if __name__ == "__main__":
     unittest.main()
