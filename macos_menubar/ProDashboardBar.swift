@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        setBarTitle("Gem --  Cla --")
+        setBarTitle("G --  C --")
         rebuildMenu(state: nil, errorText: "正在连接本地驾驶舱…")
         refreshState()
         timer = Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { [weak self] _ in
@@ -126,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 cPct = "\(Int(v.rounded()))%"
             }
         }
-        setBarTitle("Gem \(gPct)  Cla \(cPct)")
+        setBarTitle("G \(gPct)  C \(cPct)")
         rebuildMenu(state: state, errorText: nil)
     }
 

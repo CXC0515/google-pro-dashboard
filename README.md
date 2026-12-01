@@ -10,6 +10,21 @@
 
 ---
 
+## One-Click AI Deployment Prompt
+
+Paste the prompt below into Antigravity, Claude Code, or Codex to deploy from scratch automatically:
+
+```text
+Please deploy and start https://github.com/CXC0515/google-pro-dashboard for me:
+1. Clone the repository and verify Python >= 3.11.
+2. Run `./scripts/bootstrap.sh --with-wheels --with-skills` and start the background daemon (`pro service install && pro service restart` or `pro daemon`).
+3. On macOS with swiftc installed, run `./macos_menubar/build.sh --launch` to launch the native Menu Bar widget (`G` = Gemini 5h pool remaining %, `C` = Claude 5h pool remaining %).
+4. Run `pro doctor` and `python3 -m unittest discover -s tests -v` to verify everything passes, then give me http://127.0.0.1:7788.
+5. Pause and prompt me whenever interactive browser login (Colab / GCP / Flow) or macOS permission approval is needed.
+```
+
+---
+
 ## 1. What It Does
 
 A single **Google AI Pro ($19.99/mo)** plan includes multiple independent compute pools that do not compete for the same quota:
@@ -76,7 +91,7 @@ pro sync-gcp-credits                 # Headless sync of active GCP billing credi
 pro colab-run --gpu L4 script.py     # Fail-safe Colab L4 runner with mandatory auto-stop
 pro switch-account --plan pro        # Clear cached snapshots & cookies when switching accounts
 pro doctor                           # Check local runtime and external tool health
-./macos_menubar/build.sh --launch    # Build & launch lightweight native macOS Menu Bar app
+./macos_menubar/build.sh --launch    # Native macOS Menu Bar widget (`G` = Gemini 5h %, `C` = Claude 5h %)
 ```
 
 ---

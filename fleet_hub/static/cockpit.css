@@ -731,11 +731,14 @@ dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backd
 .tok-kpi-lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
 .tok-kpi-val { font-size: clamp(22px, 2.2vw, 28px); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
 .tok-kpi-sub { font-size: 12px; color: var(--muted); }
+.hm-dual { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: stretch; }
+.hm-panel { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; }
+.hm-subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .hm-wrap { display: flex; flex-direction: column; gap: 10px; overflow-x: auto; }
 .hm-grid-outer { display: flex; gap: 8px; align-items: flex-start; }
-.hm-days { display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; font-size: 12px; color: var(--muted); line-height: 14px; padding-top: 2px; }
-.hm-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 14px); gap: 4px; }
-.hm-cell { width: 14px; height: 14px; border-radius: 4px; background: var(--track); transition: transform 140ms ease; }
+.hm-days { display: grid; grid-template-rows: repeat(7, 15px); gap: 4px; font-size: 12px; color: var(--muted); line-height: 15px; padding-top: 1px; }
+.hm-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 15px); gap: 4px; }
+.hm-cell { width: 15px; height: 15px; border-radius: 4px; background: var(--track); transition: transform 140ms ease; }
 .hm-cell:hover { transform: scale(1.22); }
 .hm-cell.l1 { background: rgba(52, 199, 89, .28); }
 .hm-cell.l2 { background: rgba(52, 199, 89, .52); }
@@ -743,6 +746,16 @@ dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backd
 .hm-cell.l4 { background: #30D158; box-shadow: 0 0 8px rgba(48, 209, 88, .48); }
 .hm-legend { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; color: var(--muted); }
 .hm-legend .hm-cell { width: 12px; height: 12px; border-radius: 3px; }
+.hm-hourly-wrap { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: flex-end; }
+.hm-hourly-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 6px; height: 124px; align-items: stretch; }
+.hm-hcol { display: flex; align-items: flex-end; height: 100%; border-radius: 8px; background: var(--track); overflow: hidden; padding: 2px; }
+.hm-hfill { width: 100%; border-radius: 6px; transition: height 220ms ease; }
+.hm-hfill.l0 { height: 0; }
+.hm-hfill.l1 { background: rgba(52, 199, 89, .38); }
+.hm-hfill.l2 { background: rgba(52, 199, 89, .62); }
+.hm-hfill.l3 { background: linear-gradient(180deg, #30D158 0%, #34C759 100%); }
+.hm-hfill.l4 { background: linear-gradient(180deg, #64D2FF 0%, #30D158 100%); box-shadow: 0 0 10px rgba(48, 209, 88, .45); }
+.hm-hourly-axis { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 6px; font-size: 12px; color: var(--muted); text-align: center; }
 .roi-split { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: stretch; }
 .model-list { display: flex; flex-direction: column; gap: 10px; }
 .model-row { display: flex; flex-direction: column; gap: 5px; }
@@ -777,7 +790,7 @@ dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backd
 }
 
 @media (max-width: 1100px) {
-  .hero, .roi-split { grid-template-columns: 1fr; }
+  .hero, .roi-split, .hm-dual { grid-template-columns: 1fr; }
   .widgets, .tok-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tickets-grid, .sys-grid, .dispatch-grid { grid-template-columns: 1fr; }
 }

@@ -10,6 +10,21 @@
 
 ---
 
+## AI 一键部署 Prompt（直接复制给你的 AI 助手即可从 0 到 1 装好）
+
+把下面这段话直接发给你的 Antigravity / Claude Code / Codex，它会自动完成克隆、依赖检查、后台服务启动和菜单栏编译：
+
+```text
+请帮我部署并启动 https://github.com/CXC0515/google-pro-dashboard ：
+1. 克隆仓库到本地项目目录并确认本机 Python >= 3.11；
+2. 运行 `./scripts/bootstrap.sh --with-wheels --with-skills` 完成安装并注册后台服务（或运行 `pro service install && pro service restart`）；
+3. 如果本机是 macOS 且有 swiftc，运行 `./macos_menubar/build.sh --launch` 启动顶部菜单栏常驻小组件（其中 `G` 表示 Gemini 5h 池余量，`C` 表示 Claude 5h 池余量）；
+4. 执行 `pro doctor` 与 `python3 -m unittest discover -s tests -v` 验收，然后告诉我打开 http://127.0.0.1:7788 即可使用。
+5. 过程中如需要我登录 Google 账号（Colab / GCP / Flow）或点系统权限授权，停下来提示我操作。
+```
+
+---
+
 ## 1. 这是干什么的？
 
 订阅 Google AI Pro（$19.99/月）后，后台其实同时开通了多个**独立计费、互不抢额度**的算力池：
@@ -92,7 +107,8 @@ pro service status
 # 未安装后台服务时，在终端前台直接运行
 pro daemon
 
-# 可选：一键编译并启动原生 macOS 顶部菜单栏常驻小组件（仅 ~94 KB，抬头即看双池水位）
+# 可选：一键编译并启动原生 macOS 顶部菜单栏常驻小组件（仅 ~94 KB）
+# 菜单栏缩写说明：`G` = Gemini 5h 滚动池剩余百分比，`C` = Claude 5h 滚动池剩余百分比
 ./macos_menubar/build.sh --launch
 ```
 

@@ -494,6 +494,19 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
                     }
                 )
 
+        raw_hourly = hist.get("hourly_today") or []
+        hourly_out: list[dict[str, Any]] = []
+        if isinstance(raw_hourly, list):
+            for h_item in raw_hourly[:24]:
+                if isinstance(h_item, dict):
+                    hourly_out.append(
+                        {
+                            "hour": int(h_item.get("hour") or 0),
+                            "tokens": int(h_item.get("tokens") or 0),
+                            "calls": int(h_item.get("calls") or 0),
+                        }
+                    )
+
         return {
             "today_usd": float(today.get("est_cost_usd") or 0.0),
             "today_calls": int(today.get("calls") or 0),
@@ -511,6 +524,7 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
             "active_days": active_days,
             "daily": daily_14,
             "heatmap": heatmap_out,
+            "hourly_today": hourly_out,
             "by_model": by_model_out,
         }
     except (subprocess.SubprocessError, OSError, ValueError, json.JSONDecodeError):

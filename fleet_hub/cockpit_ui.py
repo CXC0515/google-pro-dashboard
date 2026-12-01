@@ -402,6 +402,37 @@ def _render_heatmap_html(heatmap: list[dict[str, Any]], is_en: bool) -> str:
     )
 
 
+def _render_hourly_heatmap_html(hourly: list[dict[str, Any]], is_en: bool) -> str:
+    """Render a wide 24-hour (00:00-23:00) today activity intensity strip."""
+    by_hr = {int(x.get("hour") or 0): x for x in hourly if isinstance(x, dict)}
+    max_tok = max((int(by_hr.get(h, {}).get("tokens") or 0) for h in range(24)), default=0)
+    cols: list[str] = []
+    axis: list[str] = []
+    for h in range(24):
+        item = by_hr.get(h) or {}
+        tok = int(item.get("tokens") or 0)
+        calls = int(item.get("calls") or 0)
+        if tok <= 0 or max_tok <= 0:
+            lvl = "l0"
+            pct_h = 0.0
+        else:
+            ratio = tok / max_tok
+            pct_h = max(14.0, min(100.0, ratio * 100.0))
+            lvl = "l4" if ratio >= 0.72 else ("l3" if ratio >= 0.42 else ("l2" if ratio >= 0.18 else "l1"))
+        tip = f"{h:02d}:00 | {_fmt_tok(tok)} tokens | {calls} {'calls' if is_en else '次调用'}"
+        cols.append(
+            f'<div class="hm-hcol" title="{html.escape(tip)}">'
+            f'<div class="hm-hfill {lvl}" style="height:{pct_h:.0f}%;"></div></div>'
+        )
+        axis.append(f'<span class="num">{h:02d}</span>' if h in (0, 3, 6, 9, 12, 15, 18, 21, 23) else "<span></span>")
+    return (
+        f'<div class="hm-hourly-wrap">'
+        f'<div class="hm-hourly-bars">{"".join(cols)}</div>'
+        f'<div class="hm-hourly-axis">{"".join(axis)}</div>'
+        f"</div>"
+    )
+
+
 def _render_model_breakdown_html(by_model: list[dict[str, Any]], privacy: bool, is_en: bool) -> str:
     if not by_model:
         return f'<div class="verdict-reason">{"No model data yet" if is_en else "暂无模型消耗明细"}</div>'
@@ -1249,10 +1280,22 @@ def render_cockpit_page(
 
       <section class="card">
         <div class="card-head">
-          <h2 class="card-title">{html.escape('91 天算力活动热力图' if not is_en else '91-Day Activity Heatmap')}</h2>
+          <h2 class="card-title">{html.escape('算力活动热力图（91 天 + 今日 24h）' if not is_en else 'Activity Heatmap (91d + Today 24h)')}</h2>
           <span class="status-pill num">{int((lens or {}).get('active_days') or 0)} {html.escape('天活跃' if not is_en else 'active days')}</span>
         </div>
-        {_render_heatmap_html(list((lens or {}).get('heatmap') or []), is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
+        <div class="hm-dual">
+          <div class="hm-panel">
+            <div class="hm-subhead"><span>{html.escape('近 91 天按天分布' if not is_en else '91-Day Daily Grid')}</span></div>
+            {_render_heatmap_html(list((lens or {}).get('heatmap') or []), is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
+          </div>
+          <div class="hm-panel">
+            <div class="hm-subhead">
+              <span>{html.escape('今日 24 小时按时段分布' if not is_en else 'Today Hourly Intensity (00-23)')}</span>
+              <span class="num">{int((lens or {}).get('today_calls') or 0)} {html.escape('次调用' if not is_en else 'calls')}</span>
+            </div>
+            {_render_hourly_heatmap_html(list((lens or {}).get('hourly_today') or []), is_en)}
+          </div>
+        </div>
       </section>
 
       <div class="roi-split">
