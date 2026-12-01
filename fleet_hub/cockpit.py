@@ -134,6 +134,7 @@ class CockpitServer:
                     "/api/revise",
                     "/api/dispatch-task",
                     "/api/archive-task",
+                    "/api/unarchive-task",
                     "/api/refresh-telemetry",
                     "/api/settings",
                     "/api/notify-test",
@@ -276,6 +277,7 @@ class CockpitServer:
                     "/api/revise",
                     "/api/dispatch-task",
                     "/api/archive-task",
+                    "/api/unarchive-task",
                     "/api/self-update",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
@@ -392,6 +394,21 @@ class CockpitServer:
                         cockpit.db.add_event(task_id, "ARCHIVED", "archived via cockpit")
                         render_approval_center(cockpit.db, cockpit.ai_hub, load_secrets())
                         ok, msg = True, f"任务已归档 ({task_id})"
+                    if is_json:
+                        self._send_json(200 if ok else 404, {"ok": ok, "message": msg})
+                    else:
+                        self._redirect(_home_redirect_url("1" if ok else "0", msg))
+                    return
+
+                if parsed.path == "/api/unarchive-task":
+                    task = cockpit.db.get_task(task_id)
+                    if task is None:
+                        ok, msg = False, f"未找到任务: {task_id}"
+                    else:
+                        cockpit.db.update_task_fields(task_id, status="READY")
+                        cockpit.db.add_event(task_id, "UNARCHIVED", "restored via cockpit")
+                        render_approval_center(cockpit.db, cockpit.ai_hub, load_secrets())
+                        ok, msg = True, f"已取消归档并恢复为 READY ({task_id})"
                     if is_json:
                         self._send_json(200 if ok else 404, {"ok": ok, "message": msg})
                     else:

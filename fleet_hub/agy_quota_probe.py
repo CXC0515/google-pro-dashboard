@@ -18,6 +18,8 @@ NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 RPC_PATH = "/exa.language_server_pb.LanguageServerService/GetUserStatus"
 SUMMARY_RPC_PATH = "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
 CONVERSATION_CREATE_RPC_PATH = "/product.v1.ConversationService/CreateConversation"
+CONVERSATION_LIST_RPC_PATH = "/product.v1.ConversationService/ListConversations"
+CONVERSATION_GET_RPC_PATH = "/product.v1.ConversationService/GetConversation"
 _LS_RPC_BODY = b'{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en"}}'
 
 
@@ -474,6 +476,59 @@ def fetch_powertools_requests(timeout: float = 3.5) -> dict[str, Any] | None:
         return None
 
 
+def _discover_active_project_id(base_url: str, csrf: str, timeout: float = 2.5) -> str:
+    """Return the most recent non-empty workspace projectId from local Antigravity LS."""
+    req = urllib.request.Request(
+        f"{base_url}{CONVERSATION_LIST_RPC_PATH}",
+        data=b'{"pageSize": 10}',
+        headers={
+            "Content-Type": "application/json",
+            "Connect-Protocol-Version": "1",
+            "x-antigravity-csrf-token": csrf,
+        },
+        method="POST",
+    )
+    try:
+        with NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        for conv in data.get("conversations") or []:
+            meta = conv.get("metadata") if isinstance(conv, dict) else None
+            pid = str((meta or {}).get("projectId") or "").strip()
+            if pid and pid != "outside-of-project":
+                return pid
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        return ""
+    return ""
+
+
+def query_conversation_run_state(conversation_id: str, timeout: float = 2.5) -> str | None:
+    """Query local Antigravity LS for a conversation's current runState (e.g. RUN_STATE_IDLE)."""
+    cid = str(conversation_id or "").strip()
+    if not cid:
+        return None
+    for base_url, csrf, _ver in discover_daemon_endpoints():
+        req = urllib.request.Request(
+            f"{base_url}{CONVERSATION_GET_RPC_PATH}",
+            data=json.dumps({"conversationId": cid}).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Connect-Protocol-Version": "1",
+                "x-antigravity-csrf-token": csrf,
+            },
+            method="POST",
+        )
+        try:
+            with NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            conv = (data.get("conversation") or data) if isinstance(data, dict) else None
+            st = (conv or {}).get("state") if isinstance(conv, dict) else None
+            if isinstance(st, dict) and st.get("runState"):
+                return str(st["runState"])
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+            continue
+    return None
+
+
 def dispatch_task_to_antigravity(
     task: dict[str, Any],
     ai_hub: Path,
@@ -487,30 +542,21 @@ def dispatch_task_to_antigravity(
     title = str(task.get("title") or task_id).strip()
     repo_path = str(task.get("project_repo_path") or "").strip()
     raw_md = str(task.get("raw_markdown") or "").strip()
-    delivery_dir = ai_hub / project / "04_DELIVERY"
+    cloud_delivery = ai_hub / project / "04_DELIVERY"
+    ws_delivery = (Path(repo_path) / ".ai" / "04_DELIVERY") if repo_path and (Path(repo_path) / ".ai").exists() else cloud_delivery
 
     prompt_text = (
         f"请执行来自 Google Drive INBOX 的任务（task_id: {task_id}）。\n"
         f"- 项目名：{project}\n"
         f"- 本地仓库路径：{repo_path or '无代码仓库'}\n"
-        f"- 云端交付目录：{delivery_dir}\n\n"
+        f"- 交付目录：{ws_delivery}\n\n"
         f"### 任务需求\n{raw_md}\n\n"
         "### 执行与交付规范\n"
-        "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入云端交付目录 "
-        f"`{delivery_dir}`，不要污染代码仓库的 `main` 分支。\n"
+        "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入交付目录 "
+        f"`{ws_delivery}`（优先使用项目工作区内路径以自动同步云端且避免跨区弹窗），不要污染代码仓库的 `main` 分支。\n"
         "2. 若本任务需要修改代码仓库，请在隔离分支与 git worktree 中修改、运行单元测试，并在完成后调用 "
         f"`fleet register-delivery --task-id {task_id}` 提交审批单（禁止直推 `main`）。"
     )
-
-    body = json.dumps(
-        {
-            "title": f"[Fleet] {project}: {title}"[:96],
-            "model": use_model,
-            "tags": ["fleet-dispatch", project],
-            "prompt": [{"text": prompt_text}],
-        },
-        ensure_ascii=False,
-    ).encode("utf-8")
 
     endpoints = discover_daemon_endpoints()
     if not endpoints:
@@ -518,6 +564,16 @@ def dispatch_task_to_antigravity(
 
     last_err = ""
     for base_url, csrf, _ver in endpoints:
+        payload: dict[str, Any] = {
+            "title": f"[Fleet] {project}: {title}"[:96],
+            "model": use_model,
+            "tags": ["fleet-dispatch", project],
+            "prompt": [{"text": prompt_text}],
+        }
+        active_pid = _discover_active_project_id(base_url, csrf)
+        if active_pid:
+            payload["projectId"] = active_pid
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             f"{base_url}{CONVERSATION_CREATE_RPC_PATH}",
             data=body,

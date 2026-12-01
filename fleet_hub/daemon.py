@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from datetime import datetime, timezone
+from .agy_quota_probe import query_conversation_run_state
 from .approval_md import process_markdown_decisions, render_approval_center
 from .config import detect_ai_hub, load_secrets
 from .db import FleetDB
@@ -81,6 +83,27 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
                 if assets_ok:
                     db.update_task_fields(existing["task_id"], status="READY", cost_summary=f"assets_ready · {asset_msg}")
                     db.add_event(existing["task_id"], "ASSETS_READY", asset_msg)
+
+    # 3.5. Sync RUNNING dispatched Antigravity conversations -> DONE when idle
+    for rtask in db.list_tasks(status="RUNNING", limit=20):
+        tid = str(rtask.get("task_id") or "")
+        updated_raw = str(rtask.get("updated_at") or "")
+        try:
+            age_sec = (datetime.now(timezone.utc) - datetime.fromisoformat(updated_raw.replace("Z", "+00:00"))).total_seconds()
+        except ValueError:
+            age_sec = 999.0
+        if age_sec < 15.0:
+            continue
+        conv_id = ""
+        for ev in db.recent_events(limit=40):
+            if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
+                detail = str(ev.get("detail") or "")
+                if "conversation_id=" in detail:
+                    conv_id = detail.split("conversation_id=", 1)[1].split()[0].strip()
+                    break
+        if conv_id and query_conversation_run_state(conv_id) == "RUN_STATE_IDLE":
+            db.update_task_fields(tid, status="DONE")
+            db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle")
 
     # 4. Check monthly quota harvesters (22nd / 24th)
     harvester_alerts = check_monthly_harvesters(db, secrets)

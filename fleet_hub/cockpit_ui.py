@@ -5,10 +5,41 @@ from __future__ import annotations
 import html
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from . import __version__
 from .config import RuntimeSecrets, redact_path
+
+_BJT = timezone(timedelta(hours=8))
+
+
+def _fmt_human_time(raw: str) -> tuple[str, str]:
+    """Format ISO timestamp into 24-hour Beijing time (MM-DD HH:MM) with raw ISO tooltip."""
+    text = str(raw or "").strip()
+    if not text:
+        return "-", ""
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_BJT)
+        else:
+            dt = dt.astimezone(_BJT)
+        return dt.strftime("%m-%d %H:%M"), text
+    except ValueError:
+        return text[:16].replace("T", " "), text
+
+
+def _lg_blue_btn(label_html: str, *, sm: bool = True, id_attr: str = "", btn_type: str = "submit") -> str:
+    """Render a native Liquid Glass primary blue button (reusing the wakeGlass glass engine)."""
+    size_cls = " sm" if sm else ""
+    id_part = f' id="{html.escape(id_attr)}"' if id_attr else ""
+    return (
+        f'<span class="lg-press-wrap">'
+        f'<span class="lg-blue-glass{size_cls}"{id_part}>'
+        f'<span class="lg-content"><button type="{btn_type}" class="btn-primary-glass">{label_html}</button></span>'
+        f"</span></span>"
+    )
 
 GITHUB_REPO_URL = "https://github.com/CXC0515/google-pro-dashboard"
 
@@ -737,13 +768,15 @@ def render_cockpit_page(
             )
         chips_html = f'<div class="chip-row">{"".join(chips_list)}</div>' if chips_list else ""
 
+        wake_btn_html = _lg_blue_btn(
+            f'{ICONS["bolt"]} <span>{html.escape(t["btn_wakeup"])}</span>',
+            sm=False,
+            id_attr="wakeGlass",
+        )
         wakeup_html = (
             f'<div class="verdict-actions">'
             f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">'
-            f"{state_inputs}"
-            f'<span class="lg-press-wrap"><div id="wakeGlass" class="wake-glass"><div class="lg-content">'
-            f'<button class="btn-primary" type="submit">{ICONS["bolt"]} <span>{html.escape(t["btn_wakeup"])}</span></button>'
-            f"</div></div></span></form></div>"
+            f"{state_inputs}{wake_btn_html}</form></div>"
             if wakeup_ready and bool(routing.get("wakeup_recommended"))
             else ""
         )
@@ -851,10 +884,13 @@ def render_cockpit_page(
         )
         if is_pending:
             hint_cmd = activate_hints.get(pool_id, "pro doctor")
+            sync_gcp_glass_btn = _lg_blue_btn(
+                f'{ICONS["refresh"]} <span>{html.escape(t["sync_gcp"])}</span>',
+                sm=True,
+            )
             sync_inline = (
                 f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">'
-                f"{state_inputs}"
-                f'<button type="submit" class="btn primary">{ICONS["refresh"]} {html.escape(t["sync_gcp"])}</button></form>'
+                f"{state_inputs}{sync_gcp_glass_btn}</form>"
                 if pool_id == "paid_gemini_api" and gcp_sync_ready
                 else ""
             )
@@ -1026,7 +1062,7 @@ def render_cockpit_page(
                     <form method="POST" action="/api/approve" style="margin:0;">
                       {state_inputs}
                       <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
-                      <button class="btn primary" type="submit">{ICONS['check']} {html.escape(t['btn_approve'])}</button>
+                      {_lg_blue_btn(f"{ICONS['check']} <span>{html.escape(t['btn_approve'])}</span>", sm=True)}
                     </form>
                   </div>
                 </article>
@@ -1048,7 +1084,9 @@ def render_cockpit_page(
     for tk in active_others[:12]:
         st = str(tk.get("status") or "")
         tid = str(tk.get("task_id") or "")
-        st_cls = "live" if st == "RUNNING" else ("stale" if st in ("READY", "REVISION_REQUESTED") else "muted")
+        ts_disp, ts_raw = _fmt_human_time(str(tk.get("updated_at") or ""))
+        st_cls = "live" if st in ("RUNNING", "DONE", "MERGED") else ("stale" if st in ("READY", "REVISION_REQUESTED") else "muted")
+        st_label = ("已完成" if not is_en else "Done") if st == "DONE" else _no_mid_dot(st)
         archive_form = (
             f'<form method="POST" action="/api/archive-task" data-async="1" class="dispatch-row-form">'
             f"{state_inputs}"
@@ -1057,15 +1095,16 @@ def render_cockpit_page(
             f"</form>"
         )
         if st in ("READY", "REVISION_REQUESTED", "FAILED"):
+            run_glass_btn = _lg_blue_btn(html.escape("一键执行" if not is_en else "Run Now"), sm=True)
             action_cell = (
                 f'<div class="dispatch-cell-actions">'
                 f'<form method="POST" action="/api/dispatch-task" data-async="1" class="dispatch-row-form">'
                 f"{state_inputs}"
                 f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
                 f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
-                f'<option value="flash">{html.escape("Flash (省池)" if not is_en else "Flash (Fast)")}</option>'
-                f'<option value="pro">{html.escape("Pro (主力)" if not is_en else "Pro (Deep)")}</option></select>'
-                f'<span class="lg-press-wrap"><button type="submit" class="btn primary lg-glass-btn dispatch-row-btn">{html.escape("一键执行" if not is_en else "Run Now")}</button></span>'
+                f'<option value="flash">Flash</option>'
+                f'<option value="pro">Pro</option></select>'
+                f"{run_glass_btn}"
                 f"</form>"
                 f"{archive_form}"
                 f"</div>"
@@ -1083,30 +1122,42 @@ def render_cockpit_page(
             f"<tr><th><code>{html.escape(tid)}</code></th>"
             f"<td>{html.escape(str(tk['project']))}</td>"
             f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
-            f"<td><span class='source-badge {st_cls}'>{html.escape(_no_mid_dot(st))}</span></td>"
-            f"<td class='num'>{html.escape(str(tk['updated_at']))}</td>"
-            f"<td>{action_cell}</td></tr>"
+            f"<td><span class='source-badge {st_cls}'>{html.escape(st_label)}</span></td>"
+            f"<td class='num' title='{html.escape(ts_raw)}'>{html.escape(ts_disp)}</td>"
+            f"<td class='col-actions'>{action_cell}</td></tr>"
         )
     history_rows = "".join(history_row_list)
 
     if archived_others:
-        arch_rows_html = "".join(
-            f"<tr><th><code>{html.escape(str(tk['task_id']))}</code></th>"
-            f"<td>{html.escape(str(tk['project']))}</td>"
-            f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
-            f"<td><span class='source-badge muted'>{html.escape('已归档' if not is_en else 'ARCHIVED')}</span></td>"
-            f"<td class='num'>{html.escape(str(tk['updated_at']))}</td></tr>"
-            for tk in archived_others[:20]
-        )
+        arch_rows_html_list: list[str] = []
+        for tk in archived_others[:20]:
+            atid = str(tk.get("task_id") or "")
+            ats_disp, ats_raw = _fmt_human_time(str(tk.get("updated_at") or ""))
+            unarchive_form = (
+                f'<div class="dispatch-cell-actions">'
+                f'<form method="POST" action="/api/unarchive-task" data-async="1" class="dispatch-row-form">'
+                f"{state_inputs}"
+                f'<input type="hidden" name="task_id" value="{html.escape(atid)}" />'
+                f'<span class="lg-press-wrap"><button type="submit" class="btn ghost dispatch-arch-btn">{html.escape("取消归档" if not is_en else "Restore")}</button></span>'
+                f"</form></div>"
+            )
+            arch_rows_html_list.append(
+                f"<tr><th><code>{html.escape(atid)}</code></th>"
+                f"<td>{html.escape(str(tk['project']))}</td>"
+                f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
+                f"<td><span class='source-badge muted'>{html.escape('已归档' if not is_en else 'ARCHIVED')}</span></td>"
+                f"<td class='num' title='{html.escape(ats_raw)}'>{html.escape(ats_disp)}</td>"
+                f"<td class='col-actions'>{unarchive_form}</td></tr>"
+            )
         archived_section_html = (
             f'<details class="card archive-drawer">'
             f'<summary class="archive-summary">'
-            f'<span class="card-title">{html.escape("已归档任务" if not is_en else "Archived Tasks")}</span>'
-            f'<span class="status-pill num">{len(archived_others)}</span>'
+            f'<span class="archive-summary-left"><span class="card-title">{html.escape("已归档任务" if not is_en else "Archived Tasks")}</span>'
+            f'<span class="status-pill num">{len(archived_others)}</span></span>'
             f"</summary>"
             f'<div class="table-wrap archive-table-wrap">'
-            f'<table><thead><tr><th>{html.escape(t["th_id"])}</th><th>{html.escape(t["th_proj"])}</th><th>{html.escape(t["th_title"])}</th><th>{html.escape(t["th_status"])}</th><th>{html.escape(t["th_updated"])}</th></tr></thead>'
-            f"<tbody>{arch_rows_html}</tbody></table>"
+            f'<table><thead><tr><th>{html.escape(t["th_id"])}</th><th>{html.escape(t["th_proj"])}</th><th>{html.escape(t["th_title"])}</th><th>{html.escape(t["th_status"])}</th><th>{html.escape(t["th_updated"])}</th><th class="col-actions">{html.escape("操作" if not is_en else "Action")}</th></tr></thead>'
+            f'<tbody>{"".join(arch_rows_html_list)}</tbody></table>'
             f"</div></details>"
         )
     else:
@@ -1453,7 +1504,7 @@ def render_cockpit_page(
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_history'])}">
           <table>
-            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th><th>{html.escape('操作' if not is_en else 'Action')}</th></tr></thead>
+            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th><th class="col-actions">{html.escape('操作' if not is_en else 'Action')}</th></tr></thead>
             <tbody>{history_rows or f'<tr><td colspan="6">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
           </table>
         </div>
@@ -1593,7 +1644,7 @@ def render_cockpit_page(
     </div>
     <div class="dlg-actions">
       <button type="button" class="btn ghost" onclick="document.getElementById('settingsModal').close()">{html.escape(t['btn_cancel'])}</button>
-      <button type="submit" class="btn primary">{html.escape(t['btn_save'])}</button>
+      {_lg_blue_btn(html.escape(t['btn_save']), sm=True)}
     </div>
   </form>
 </dialog>
@@ -1688,16 +1739,29 @@ const dockGlass = dockEl ? mountGlass(dockEl, {{
   blur: 1.25,
 }}) : null;
 
-const wakeGlass = wakeEl ? mountGlass(wakeEl, {{
-  preset: 'button',
-  theme: initTheme,
-  lightAngle: 225,
-  reflection: 0.8,
-  radius: 20,
-  edgeWidth: 9,
-  displacement: 5,
-  blur: 1.25,
-}}) : null;
+const blueGlassHandles = new Map();
+function mountVisibleBlueGlass(themeOverride) {{
+  const theme = themeOverride === 'dark' || themeOverride === 'light' ? themeOverride : resolveTheme();
+  document.querySelectorAll('.lg-blue-glass').forEach((el) => {{
+    if (el.offsetWidth <= 0 || el.offsetHeight <= 0) return;
+    if (blueGlassHandles.has(el)) {{
+      blueGlassHandles.get(el).update({{ theme }});
+      return;
+    }}
+    const isSm = el.classList.contains('sm');
+    blueGlassHandles.set(el, mountGlass(el, {{
+      preset: 'button',
+      theme,
+      lightAngle: 225,
+      reflection: 0.8,
+      radius: isSm ? 16 : 20,
+      edgeWidth: isSm ? 7 : 9,
+      displacement: isSm ? 4 : 5,
+      blur: 1.25,
+    }}));
+  }});
+}}
+mountVisibleBlueGlass(initTheme);
 
 const pressHandles = Array.from(document.querySelectorAll('.lg-press-wrap')).map((el) =>
   mountPressMotion(el, {{ travelPx: 2.5 }})
@@ -1710,12 +1774,14 @@ function syncGlassTheme(nextTheme) {{
   const theme = nextTheme === 'dark' || nextTheme === 'light' ? nextTheme : resolveTheme();
   if (topbarGlass) topbarGlass.update({{ theme }});
   if (dockGlass) dockGlass.update({{ theme }});
-  if (wakeGlass) wakeGlass.update({{ theme }});
   if (navSeg) navSeg.updateGlass({{ theme }});
   if (langSeg) langSeg.updateGlass({{ theme }});
+  blueGlassHandles.forEach((h) => h.update({{ theme }}));
+  mountVisibleBlueGlass(theme);
 }}
 
 window.addEventListener('fleet-theme-change', (ev) => syncGlassTheme(ev.detail && ev.detail.theme));
+window.addEventListener('fleet-view-change', () => requestAnimationFrame(() => mountVisibleBlueGlass()));
 if (window.matchMedia) {{
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncGlassTheme());
 }}
@@ -1724,13 +1790,14 @@ window.addEventListener('hashchange', () => {{
   if (navSeg && ['overview', 'roi', 'approval', 'system'].includes(h)) {{
     navSeg.select(h, {{ notify: false }});
   }}
+  requestAnimationFrame(() => mountVisibleBlueGlass());
 }});
 window.addEventListener('beforeunload', () => {{
   if (topbarGlass) topbarGlass.destroy();
   if (dockGlass) dockGlass.destroy();
-  if (wakeGlass) wakeGlass.destroy();
   if (navSeg) navSeg.destroy();
   if (langSeg) langSeg.destroy();
+  blueGlassHandles.forEach((h) => h.destroy());
   pressHandles.forEach((p) => p.destroy());
 }});
 </script>

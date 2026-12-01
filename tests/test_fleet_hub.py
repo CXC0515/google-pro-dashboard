@@ -1810,6 +1810,22 @@ class TestProDashboardV1(unittest.TestCase):
                 )
                 self.assertIn("archive-drawer", html_arch)
                 self.assertIn("已归档任务", html_arch)
+                self.assertIn("/api/unarchive-task", html_arch)
+                self.assertIn("取消归档", html_arch)
+
+                # Unarchive restores the task back to READY
+                req_unarch = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/unarchive-task",
+                    data=json.dumps({"csrf": csrf, "task_id": "demo-20261201-abcd1234"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_unarch, timeout=5) as resp_unarch:
+                    self.assertEqual(resp_unarch.status, 200)
+                    self.assertTrue(json.loads(resp_unarch.read().decode())["ok"])
+                restored = db.get_task("demo-20261201-abcd1234")
+                assert restored is not None
+                self.assertEqual(restored["status"], "READY")
             finally:
                 server.shutdown()
 

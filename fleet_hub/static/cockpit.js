@@ -30,6 +30,7 @@ window.switchView = function (view) {
   if (window.location.hash !== targetHash) {
     history.replaceState(null, '', window.location.pathname + window.location.search + targetHash);
   }
+  window.dispatchEvent(new CustomEvent('fleet-view-change', { detail: { view: target } }));
 };
 window.switchView(getActiveViewFromHash());
 window.addEventListener('hashchange', () => window.switchView(getActiveViewFromHash()));
@@ -80,7 +81,10 @@ window.addEventListener('storage', (ev) => {
 
 function openSettingsModal() {
   const d = document.getElementById('settingsModal');
-  if (d && !d.open && typeof d.showModal === 'function') d.showModal();
+  if (d && !d.open && typeof d.showModal === 'function') {
+    d.showModal();
+    window.dispatchEvent(new CustomEvent('fleet-view-change', { detail: { view: 'settings' } }));
+  }
 }
 (function wireDialogLightDismiss() {
   const dlg = document.getElementById('settingsModal');
