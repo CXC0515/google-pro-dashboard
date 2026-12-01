@@ -1829,6 +1829,112 @@ class TestProDashboardV1(unittest.TestCase):
             finally:
                 server.shutdown()
 
+    def test_risk_zone_turbo_and_delivery_preview_endpoints(self) -> None:
+        from fleet_hub.agy_quota_probe import inspect_conversation_progress
+
+        with tempfile.TemporaryDirectory(prefix="fleet-risk-") as td:
+            root = Path(td)
+            db = FleetDB(root / "test.sqlite")
+            ai_hub = root / "AI-Projects"
+            ddir = ai_hub / "demo" / "04_DELIVERY"
+            ddir.mkdir(parents=True)
+            (ddir / "guide.html").write_text("<h1>Hello</h1>", encoding="utf-8")
+            (ai_hub / "demo" / "secret.txt").write_text("top-secret", encoding="utf-8")
+
+            db.upsert_task(
+                {
+                    "task_id": "demo-20261202-risk0001",
+                    "project": "demo",
+                    "project_repo_path": str(root / "repo"),
+                    "title": "Risk test task",
+                    "source_file": str(ai_hub / "demo" / "INBOX.md"),
+                    "content_sha256": "riskhash1",
+                    "raw_markdown": "## [2026-12-02] Risk test task\nSensitive op.",
+                    "pool": "agy_core",
+                    "zone": "YELLOW",
+                    "status": "READY",
+                    "cost_summary": "rules",
+                    "triage_json": "{}",
+                }
+            )
+            server = CockpitServer(db, ai_hub, port=0)
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                port = server.server.server_address[1]
+                csrf = db.get_or_create_csrf_token()
+
+                # 1. Toggle Turbo ON
+                req_t = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/toggle-turbo",
+                    data=json.dumps({"csrf": csrf, "enabled": "1"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_t, timeout=5) as r:
+                    self.assertTrue(json.loads(r.read().decode())["enabled"])
+                self.assertEqual(db.get_meta("turbo_low_risk_enabled", "0"), "1")
+
+                # 2. Escalate task zone to RED -> transitions READY to BLOCKED_RED_ZONE and surfaces in top tickets
+                req_z = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/set-task-zone",
+                    data=json.dumps({"csrf": csrf, "task_id": "demo-20261202-risk0001", "zone": "RED"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_z, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                t_red = db.get_task("demo-20261202-risk0001")
+                assert t_red is not None
+                self.assertEqual(t_red["zone"], "RED")
+                self.assertEqual(t_red["status"], "BLOCKED_RED_ZONE")
+
+                html_red = render_cockpit_page(
+                    runtime=RuntimeSecrets(),
+                    csrf_token=csrf,
+                    awaiting=[],
+                    others=db.list_tasks(limit=10),
+                    pools=[],
+                    advisor=[],
+                    bridges=[],
+                    repos=[],
+                    delivery_files={"demo": ["guide.html"]},
+                    turbo_enabled=True,
+                    lang="zh",
+                )
+                self.assertIn("ticket-red", html_red)
+                self.assertIn("高危开工审批", html_red)
+                self.assertIn("批准并执行", html_red)
+                self.assertIn("低危 Turbo: 开", html_red)
+
+                # 3. Preview delivery HTML works and traversal is rejected
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/delivery/demo/guide.html", timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertIn("text/html", r.headers.get("Content-Type", ""))
+                    self.assertIn("<h1>Hello</h1>", r.read().decode())
+                with self.assertRaises(urllib.error.HTTPError) as ctx_trav:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/delivery/demo/..%2Fsecret.txt", timeout=5)
+                self.assertEqual(ctx_trav.exception.code, 400)
+            finally:
+                server.shutdown()
+
+            # 4. inspect_conversation_progress detects NEEDS_INPUT when transcript tail has pending tool_calls
+            fake_home = root / "home"
+            tlog = fake_home / ".gemini" / "antigravity" / "brain" / "conv-test" / ".system_generated" / "logs" / "transcript.jsonl"
+            tlog.parent.mkdir(parents=True)
+            tlog.write_text(json.dumps({"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "write_file"}]}) + "\n", encoding="utf-8")
+            with (
+                mock.patch("fleet_hub.agy_quota_probe.Path.home", return_value=fake_home),
+                mock.patch("fleet_hub.agy_quota_probe.query_conversation_run_state", return_value="RUN_STATE_IDLE"),
+            ):
+                self.assertEqual(inspect_conversation_progress("conv-test"), "NEEDS_INPUT")
+            tlog.write_text(json.dumps({"type": "PLANNER_RESPONSE", "text": "All done"}) + "\n", encoding="utf-8")
+            with (
+                mock.patch("fleet_hub.agy_quota_probe.Path.home", return_value=fake_home),
+                mock.patch("fleet_hub.agy_quota_probe.query_conversation_run_state", return_value="RUN_STATE_IDLE"),
+            ):
+                self.assertEqual(inspect_conversation_progress("conv-test"), "DONE")
+
 
 if __name__ == "__main__":
     unittest.main()

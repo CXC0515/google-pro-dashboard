@@ -11,6 +11,20 @@ from typing import Any
 
 LG_STATIC_DIR = Path(__file__).resolve().parent / "static" / "lg"
 _SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css)$")
+_SAFE_DELIVERY_SEG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_DELIVERY_MIMES: dict[str, str] = {
+    ".html": "text/html; charset=utf-8",
+    ".htm": "text/html; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".pdf": "application/pdf",
+}
 
 from .agy_quota_probe import dispatch_task_to_antigravity
 from .approval_md import render_approval_center
@@ -135,6 +149,8 @@ class CockpitServer:
                     "/api/dispatch-task",
                     "/api/archive-task",
                     "/api/unarchive-task",
+                    "/api/set-task-zone",
+                    "/api/toggle-turbo",
                     "/api/refresh-telemetry",
                     "/api/settings",
                     "/api/notify-test",
@@ -144,6 +160,30 @@ class CockpitServer:
                     "/api/github-star-dismiss",
                 ):
                     self._redirect("/", code=302)
+                    return
+
+                if parsed.path.startswith("/api/delivery/"):
+                    parts = [urllib.parse.unquote(p) for p in parsed.path[len("/api/delivery/") :].split("/") if p]
+                    if len(parts) != 2 or not all(_SAFE_DELIVERY_SEG_RE.match(p) and ".." not in p for p in parts):
+                        self._send_json(400, {"ok": False, "error": "invalid_delivery_path"})
+                        return
+                    proj_name, fname = parts
+                    delivery_root = (cockpit.ai_hub / proj_name / "04_DELIVERY").resolve()
+                    target = (delivery_root / fname).resolve()
+                    if target.parent != delivery_root or not target.is_file():
+                        self._send_json(404, {"ok": False, "error": "delivery_not_found"})
+                        return
+                    ctype = _DELIVERY_MIMES.get(target.suffix.lower())
+                    if not ctype:
+                        self._send_json(403, {"ok": False, "error": "unsupported_delivery_type"})
+                        return
+                    raw_bytes = target.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(raw_bytes)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(raw_bytes)
                     return
 
                 if parsed.path == "/api/health":
@@ -278,6 +318,8 @@ class CockpitServer:
                     "/api/dispatch-task",
                     "/api/archive-task",
                     "/api/unarchive-task",
+                    "/api/set-task-zone",
+                    "/api/toggle-turbo",
                     "/api/self-update",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
@@ -358,12 +400,51 @@ class CockpitServer:
                     return
 
                 task_id = str(form.get("task_id", "")).strip()
-                if parsed.path == "/api/dispatch-task":
+                if parsed.path == "/api/toggle-turbo":
+                    cur = cockpit.db.get_meta("turbo_low_risk_enabled", "0") == "1"
+                    raw_en = str(form.get("enabled", "")).strip().lower()
+                    nxt = (raw_en in ("1", "true", "on")) if raw_en else (not cur)
+                    cockpit.db.set_meta("turbo_low_risk_enabled", "1" if nxt else "0")
+                    msg = "已开启低危任务 Turbo 自动执行" if nxt else "已关闭低危任务 Turbo 自动执行"
+                    if is_json:
+                        self._send_json(200, {"ok": True, "enabled": nxt, "message": msg})
+                    else:
+                        self._redirect(_home_redirect_url("1", msg))
+                    return
+
+                if parsed.path == "/api/set-task-zone":
+                    new_zone = str(form.get("zone", "")).strip().upper()
                     task = cockpit.db.get_task(task_id)
                     if task is None:
                         ok, msg = False, f"未找到任务: {task_id}"
+                    elif new_zone not in ("GREEN", "YELLOW", "RED"):
+                        ok, msg = False, f"无效危险级: {new_zone}"
+                    else:
+                        cur_st = str(task.get("status") or "")
+                        next_st = cur_st
+                        if new_zone == "RED" and cur_st == "READY":
+                            next_st = "BLOCKED_RED_ZONE"
+                        elif new_zone in ("GREEN", "YELLOW") and cur_st == "BLOCKED_RED_ZONE":
+                            next_st = "READY"
+                        cockpit.db.update_task_fields(task_id, zone=new_zone, status=next_st)
+                        cockpit.db.add_event(task_id, "ZONE_CHANGED", f"zone={new_zone} status={next_st}")
+                        render_approval_center(cockpit.db, cockpit.ai_hub, load_secrets())
+                        z_lbl = {"GREEN": "低危 (Turbo)", "YELLOW": "中危", "RED": "高危 (需前置审批)"}[new_zone]
+                        ok, msg = True, f"危险级已调整为 {z_lbl}"
+                    if is_json:
+                        self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+                    else:
+                        self._redirect(_home_redirect_url("1" if ok else "0", msg))
+                    return
+
+                if parsed.path == "/api/dispatch-task":
+                    task = cockpit.db.get_task(task_id)
+                    approve_red = str(form.get("approve_red", "")).strip() == "1"
+                    allowed_states = ("READY", "REVISION_REQUESTED", "FAILED", "BLOCKED_RED_ZONE") if approve_red else ("READY", "REVISION_REQUESTED", "FAILED")
+                    if task is None:
+                        ok, msg = False, f"未找到任务: {task_id}"
                         extra_meta: dict[str, Any] = {}
-                    elif str(task.get("status") or "") not in ("READY", "REVISION_REQUESTED", "FAILED"):
+                    elif str(task.get("status") or "") not in allowed_states:
                         ok, msg = False, f"当前状态 ({task.get('status')}) 不可重复派发"
                         extra_meta = {}
                     else:
@@ -482,6 +563,23 @@ class CockpitServer:
         others = [t for t in self.db.list_tasks(limit=30) if t["status"] != "AWAITING_APPROVAL"]
         snap = collect_cockpit_snapshot(self.db, self.ai_hub, privacy=use_privacy)
         repos = list(resolve_repo_map(self.ai_hub).values())
+        delivery_files: dict[str, list[str]] = {}
+        try:
+            for proj_dir in self.ai_hub.iterdir():
+                if not proj_dir.is_dir() or proj_dir.name.startswith("_"):
+                    continue
+                ddir = proj_dir / "04_DELIVERY"
+                if ddir.is_dir():
+                    files = sorted(
+                        (f for f in ddir.iterdir() if f.is_file() and f.suffix.lower() in _DELIVERY_MIMES and _SAFE_DELIVERY_SEG_RE.match(f.name)),
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True,
+                    )
+                    if files:
+                        delivery_files[proj_dir.name] = [f.name for f in files[:5]]
+        except OSError:
+            pass
+        turbo_enabled = self.db.get_meta("turbo_low_risk_enabled", "0") == "1"
         return render_cockpit_page(
             runtime=runtime,
             csrf_token=csrf_token,
@@ -495,6 +593,8 @@ class CockpitServer:
             bridges=snap["bridges"],
             capabilities=snap.get("capabilities"),
             repos=repos,
+            delivery_files=delivery_files,
+            turbo_enabled=turbo_enabled,
             msg=msg,
             ok_flag=ok_flag,
             privacy=use_privacy,

@@ -230,6 +230,33 @@ document.querySelectorAll('form[data-async="1"]').forEach((form) => {
   });
 });
 
+document.querySelectorAll('select[data-zone-task]').forEach((sel) => {
+  sel.addEventListener('change', async () => {
+    const taskId = sel.getAttribute('data-zone-task') || '';
+    const zone = sel.value;
+    sel.disabled = true;
+    try {
+      const resp = await fetch('/api/set-task-zone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csrf: CSRF_TOKEN, task_id: taskId, zone }),
+      });
+      const data = await resp.json().catch(() => ({ ok: resp.ok, message: resp.statusText }));
+      const msgText = data.message || (data.ok ? 'Updated' : 'Error');
+      showToast(msgText, !!data.ok);
+      if (data.ok) {
+        try { sessionStorage.setItem('fleet_flash', JSON.stringify({ text: msgText, ok: true })); } catch (e) {}
+        setTimeout(() => { window.location.reload(); }, 280);
+      } else {
+        sel.disabled = false;
+      }
+    } catch (err) {
+      showToast(String(err), false);
+      sel.disabled = false;
+    }
+  });
+});
+
 document.addEventListener('keydown', (ev) => {
   if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
   const tgt = ev.target;

@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -656,6 +657,8 @@ def render_cockpit_page(
     lens: dict[str, Any] | None = None,
     powertools: dict[str, Any] | None = None,
     capabilities: dict[str, Any] | None = None,
+    delivery_files: dict[str, list[str]] | None = None,
+    turbo_enabled: bool = False,
     msg: str = "",
     ok_flag: str = "",
     privacy: bool = False,
@@ -1028,46 +1031,90 @@ def render_cockpit_page(
         )
 
     # View 2: Approvals & Task History
-    if awaiting:
-        ticket_cards: list[str] = []
-        for tk in awaiting:
-            wt_disp = redact_path(str(tk.get("worktree_path") or ""), privacy=privacy)
-            ticket_cards.append(
-                f"""
-                <article class="card ticket">
-                  <div class="ticket-head">
-                    <span class="ticket-id">{html.escape(str(tk['task_id']))}</span>
-                    <div class="w-right">
-                      <span class="source-badge stale">{html.escape(_no_mid_dot(str(tk['pool'])))}</span>
-                      <span class="status-pill">{html.escape(str(tk['project']))}</span>
-                    </div>
-                  </div>
-                  <h3 class="ticket-title">{html.escape(_no_mid_dot(str(tk['title'])))}</h3>
-                  <p class="ticket-meta">
-                    <code>{html.escape(str(tk['branch_name']))}</code>
-                    <code>{html.escape(str(tk['head_sha'])[:8])}</code>
-                    <code>{html.escape(wt_disp)}</code>
-                  </p>
-                  <details class="diff-box">
-                    <summary>{html.escape(t['diff_verify'])}</summary>
-                    <pre>{html.escape(str(tk.get('diff_stat') or ''))}\n\n--- VERIFY ---\n{html.escape(str(tk.get('verify_output') or ''))}</pre>
-                  </details>
-                  <div class="ticket-actions">
-                    <form method="POST" action="/api/revise" class="revise-form">
-                      {state_inputs}
-                      <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
-                      <input type="text" name="note" placeholder="{html.escape(t['placeholder_revise'])}" />
-                      <button class="btn ghost" type="submit">{html.escape(t['btn_revise'])}</button>
-                    </form>
-                    <form method="POST" action="/api/approve" style="margin:0;">
-                      {state_inputs}
-                      <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
-                      {_lg_blue_btn(f"{ICONS['check']} <span>{html.escape(t['btn_approve'])}</span>", sm=True)}
-                    </form>
-                  </div>
-                </article>
-                """
-            )
+    deliv_map = delivery_files or {}
+    red_pending = [tk for tk in others if str(tk.get("status") or "") == "BLOCKED_RED_ZONE"]
+    ticket_cards: list[str] = []
+
+    for tk in red_pending:
+        rtid = str(tk.get("task_id") or "")
+        raw_preview = str(tk.get("raw_markdown") or "").strip()[:360]
+        approve_exec_btn = _lg_blue_btn(
+            f'{ICONS["bolt"]} <span>{html.escape("批准并执行" if not is_en else "Approve & Run")}</span>',
+            sm=True,
+        )
+        ticket_cards.append(
+            f"""
+            <article class="card ticket ticket-red">
+              <div class="ticket-head">
+                <span class="ticket-id">{html.escape(rtid)}</span>
+                <div class="w-right">
+                  <span class="source-badge err">{html.escape('高危开工审批' if not is_en else 'High-Risk Pre-Approval')}</span>
+                  <span class="status-pill">{html.escape(str(tk['project']))}</span>
+                </div>
+              </div>
+              <h3 class="ticket-title">{html.escape(_no_mid_dot(str(tk['title'])))}</h3>
+              <p class="verdict-reason">{html.escape(_no_mid_dot(raw_preview))}</p>
+              <div class="ticket-actions">
+                <form method="POST" action="/api/archive-task" data-async="1" style="margin:0;">
+                  {state_inputs}
+                  <input type="hidden" name="task_id" value="{html.escape(rtid)}" />
+                  <span class="lg-press-wrap"><button class="btn ghost dispatch-arch-btn" type="submit">{html.escape('驳回归档' if not is_en else 'Reject & Archive')}</button></span>
+                </form>
+                <form method="POST" action="/api/dispatch-task" data-async="1" class="dispatch-row-form">
+                  {state_inputs}
+                  <input type="hidden" name="task_id" value="{html.escape(rtid)}" />
+                  <input type="hidden" name="approve_red" value="1" />
+                  <select name="model" class="dispatch-model-sel" aria-label="{html.escape('模型档位' if not is_en else 'Model tier')}">
+                    <option value="pro">Pro</option>
+                    <option value="flash">Flash</option>
+                  </select>
+                  {approve_exec_btn}
+                </form>
+              </div>
+            </article>
+            """
+        )
+
+    for tk in awaiting:
+        wt_disp = redact_path(str(tk.get("worktree_path") or ""), privacy=privacy)
+        ticket_cards.append(
+            f"""
+            <article class="card ticket">
+              <div class="ticket-head">
+                <span class="ticket-id">{html.escape(str(tk['task_id']))}</span>
+                <div class="w-right">
+                  <span class="source-badge stale">{html.escape(_no_mid_dot(str(tk['pool'])))}</span>
+                  <span class="status-pill">{html.escape(str(tk['project']))}</span>
+                </div>
+              </div>
+              <h3 class="ticket-title">{html.escape(_no_mid_dot(str(tk['title'])))}</h3>
+              <p class="ticket-meta">
+                <code>{html.escape(str(tk['branch_name']))}</code>
+                <code>{html.escape(str(tk['head_sha'])[:8])}</code>
+                <code>{html.escape(wt_disp)}</code>
+              </p>
+              <details class="diff-box">
+                <summary>{html.escape(t['diff_verify'])}</summary>
+                <pre>{html.escape(str(tk.get('diff_stat') or ''))}\n\n--- VERIFY ---\n{html.escape(str(tk.get('verify_output') or ''))}</pre>
+              </details>
+              <div class="ticket-actions">
+                <form method="POST" action="/api/revise" class="revise-form">
+                  {state_inputs}
+                  <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
+                  <input type="text" name="note" placeholder="{html.escape(t['placeholder_revise'])}" />
+                  <button class="btn ghost" type="submit">{html.escape(t['btn_revise'])}</button>
+                </form>
+                <form method="POST" action="/api/approve" style="margin:0;">
+                  {state_inputs}
+                  <input type="hidden" name="task_id" value="{html.escape(str(tk['task_id']))}" />
+                  {_lg_blue_btn(f"{ICONS['check']} <span>{html.escape(t['btn_approve'])}</span>", sm=True)}
+                </form>
+              </div>
+            </article>
+            """
+        )
+
+    if ticket_cards:
         approvals_html = f'<div class="tickets-grid">{"".join(ticket_cards)}</div>'
     else:
         approvals_html = (
@@ -1077,16 +1124,39 @@ def render_cockpit_page(
             f"</article>"
         )
 
-    active_others = [tk for tk in others if str(tk.get("status") or "") != "ARCHIVED"]
+    active_others = [tk for tk in others if str(tk.get("status") or "") not in ("ARCHIVED", "BLOCKED_RED_ZONE")]
     archived_others = [tk for tk in others if str(tk.get("status") or "") == "ARCHIVED"]
 
     history_row_list: list[str] = []
     for tk in active_others[:12]:
         st = str(tk.get("status") or "")
         tid = str(tk.get("task_id") or "")
+        proj = str(tk.get("project") or "")
+        zone = str(tk.get("zone") or "YELLOW").upper()
+        if zone not in ("GREEN", "YELLOW", "RED"):
+            zone = "YELLOW"
         ts_disp, ts_raw = _fmt_human_time(str(tk.get("updated_at") or ""))
-        st_cls = "live" if st in ("RUNNING", "DONE", "MERGED") else ("stale" if st in ("READY", "REVISION_REQUESTED") else "muted")
-        st_label = ("已完成" if not is_en else "Done") if st == "DONE" else _no_mid_dot(st)
+        st_cls = "live" if st in ("RUNNING", "DONE", "MERGED") else ("stale" if st in ("READY", "REVISION_REQUESTED", "NEEDS_INPUT") else "muted")
+        st_map_zh = {"DONE": "已完成", "RUNNING": "执行中", "NEEDS_INPUT": "待确认", "MERGED": "已合入"}
+        st_map_en = {"DONE": "Done", "RUNNING": "Running", "NEEDS_INPUT": "Needs Input", "MERGED": "Merged"}
+        st_label = (st_map_en if is_en else st_map_zh).get(st, _no_mid_dot(st))
+        st_tip = ("请在 Antigravity 侧边栏确认权限弹窗" if not is_en else "Confirm permission in Antigravity sidebar") if st == "NEEDS_INPUT" else ""
+        zone_sel = (
+            f'<select class="zone-sel zone-{zone.lower()}" data-zone-task="{html.escape(tid)}" aria-label="{html.escape("危险级" if not is_en else "Risk level")}">'
+            f'<option value="GREEN"{" selected" if zone == "GREEN" else ""}>{html.escape("低" if not is_en else "Low")}</option>'
+            f'<option value="YELLOW"{" selected" if zone == "YELLOW" else ""}>{html.escape("中" if not is_en else "Med")}</option>'
+            f'<option value="RED"{" selected" if zone == "RED" else ""}>{html.escape("高" if not is_en else "High")}</option>'
+            f"</select>"
+        )
+        proj_deliveries = deliv_map.get(proj) or []
+        preview_btn = ""
+        if proj_deliveries:
+            newest_f = proj_deliveries[0]
+            preview_url = f"/api/delivery/{urllib.parse.quote(proj)}/{urllib.parse.quote(newest_f)}"
+            preview_btn = (
+                f'<span class="lg-press-wrap"><a class="btn ghost dispatch-arch-btn" href="{html.escape(preview_url)}" target="_blank" rel="noreferrer" '
+                f'title="{html.escape(newest_f)}">{html.escape("预览产物" if not is_en else "Preview")} {ICONS["arrow_up_right"]}</a></span>'
+            )
         archive_form = (
             f'<form method="POST" action="/api/archive-task" data-async="1" class="dispatch-row-form">'
             f"{state_inputs}"
@@ -1106,27 +1176,33 @@ def render_cockpit_page(
                 f'<option value="pro">Pro</option></select>'
                 f"{run_glass_btn}"
                 f"</form>"
-                f"{archive_form}"
-                f"</div>"
-            )
-        elif st == "RUNNING":
-            action_cell = (
-                f'<div class="dispatch-cell-actions">'
-                f'<span class="source-badge live">{html.escape("执行中" if not is_en else "Running")}</span>'
+                f"{preview_btn}"
                 f"{archive_form}"
                 f"</div>"
             )
         else:
-            action_cell = f'<div class="dispatch-cell-actions">{archive_form}</div>'
+            action_cell = f'<div class="dispatch-cell-actions">{preview_btn}{archive_form}</div>'
         history_row_list.append(
             f"<tr><th><code>{html.escape(tid)}</code></th>"
-            f"<td>{html.escape(str(tk['project']))}</td>"
+            f"<td>{html.escape(proj)}</td>"
             f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
-            f"<td><span class='source-badge {st_cls}'>{html.escape(st_label)}</span></td>"
+            f"<td>{zone_sel}</td>"
+            f"<td><span class='source-badge {st_cls}' title='{html.escape(st_tip)}'>{html.escape(st_label)}</span></td>"
             f"<td class='num' title='{html.escape(ts_raw)}'>{html.escape(ts_disp)}</td>"
             f"<td class='col-actions'>{action_cell}</td></tr>"
         )
     history_rows = "".join(history_row_list)
+
+    turbo_pill_html = (
+        f'<form method="POST" action="/api/toggle-turbo" data-async="1" style="margin:0;">'
+        f"{state_inputs}"
+        f'<input type="hidden" name="enabled" value="{"0" if turbo_enabled else "1"}" />'
+        f'<span class="lg-press-wrap"><button type="submit" class="btn ghost turbo-pill{" is-on" if turbo_enabled else ""}" '
+        f'title="{html.escape("开启后低危(绿色)任务进单将自动派发 Flash 执行" if not is_en else "Auto-dispatch low-risk GREEN tasks with Flash")}">'
+        f'<span class="dot {"ok" if turbo_enabled else "off"}"></span>'
+        f'<span>{html.escape(("低危 Turbo: 开" if turbo_enabled else "低危 Turbo: 关") if not is_en else ("Low-Risk Turbo: ON" if turbo_enabled else "Low-Risk Turbo: OFF"))}</span>'
+        f"</button></span></form>"
+    )
 
     if archived_others:
         arch_rows_html_list: list[str] = []
@@ -1281,7 +1357,8 @@ def render_cockpit_page(
 
     privacy_icon = ICONS["eye_off"] if privacy else ICONS["eye"]
     privacy_label = t["btn_privacy_off"] if privacy else t["btn_privacy_on"]
-    nav_badge_html = f'<span class="nav-badge num">{len(awaiting)}</span>' if awaiting else ""
+    total_pending_tickets = len(awaiting) + len(red_pending)
+    nav_badge_html = f'<span class="nav-badge num">{total_pending_tickets}</span>' if total_pending_tickets else ""
 
     return f"""<!doctype html>
 <html lang="{'en' if is_en else 'zh-CN'}">
@@ -1499,13 +1576,16 @@ def render_cockpit_page(
       {approvals_html}
       <section class="card">
         <div class="card-head">
-          <h2 class="card-title">{html.escape(t['sec_history'])}</h2>
-          <span class="status-pill num">{len(active_others)}</span>
+          <div class="archive-summary-left">
+            <h2 class="card-title">{html.escape(t['sec_history'])}</h2>
+            <span class="status-pill num">{len(active_others)}</span>
+          </div>
+          {turbo_pill_html}
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_history'])}">
           <table>
-            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th><th class="col-actions">{html.escape('操作' if not is_en else 'Action')}</th></tr></thead>
-            <tbody>{history_rows or f'<tr><td colspan="6">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
+            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape('危险级' if not is_en else 'Risk')}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th><th class="col-actions">{html.escape('操作' if not is_en else 'Action')}</th></tr></thead>
+            <tbody>{history_rows or f'<tr><td colspan="7">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
           </table>
         </div>
       </section>

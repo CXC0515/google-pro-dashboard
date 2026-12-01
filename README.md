@@ -59,6 +59,14 @@ This repository serves a zero-dependency **macOS System Monitor × iOS 27 Liquid
 | Drive Storage | Local mount / `shutil.disk_usage` | Available and total capacity |
 | AI Studio Daily Pool | Pacific midnight reset countdown | No remaining-quota API exists; displays honest reset timer |
 | Flow Credits (optional) | `gflow` CLI probe | Stays collapsed until signed in, then promotes to tile #5 |
+| Heatmap / Health / Dual Donuts | Optional local `agy-powertools` per-request probe | Dynamic 371-cell blue heatmap (`Token / Requests / Cost`), 32-bin model health timeline, dual distribution donuts; falls back to `agy-lens` when absent |
+
+### Native One-Click Dispatch & 3-Tier Risk Governance
+Inside `#approval` (`http://127.0.0.1:7788/#approval`), the cockpit connects directly to the local Antigravity 2.0 `ConversationService` (no T3 Code proxy, no extra API key):
+- **Low Risk (`GREEN` / Turbo)**: Pure docs, interactive HTML, or read-only research written to `04_DELIVERY/`. Toggle **Low-Risk Turbo** ON to auto-dispatch incoming `INBOX.md` tasks with `Flash`.
+- **Medium Risk (`YELLOW`)**: Code changes queue in `READY` until you pick `Flash / Pro` and click **Run Now**; completed worktree deliveries surface in the top approval cards for diff review before `git merge --no-ff`.
+- **High Risk (`RED` / Dual Gate)**: Sensitive tasks surface immediately in the top approval cards requiring explicit **Approve & Run** before execution starts.
+- **Direct Preview & Reversible Archive**: Rows with `04_DELIVERY/` artifacts expose a one-click **Preview** button (`/api/delivery/...`), alongside right-aligned **Archive** and a collapsible drawer with **Restore**.
 
 ---
 
@@ -127,6 +135,7 @@ pro doctor                           # Check local runtime and external tool hea
 | Backing up `.git` repos via Google Drive | Always click Skip on computer folder sync; symlink only `.ai` for clean snapshots and Markdown handoffs. |
 | Missing `--credit-types-treatment=exclude-all-credits` | Without it, promotional credits zero out net spend and budget alerts never fire before credits are exhausted. |
 | Unlinking billing on budget hit | Unlinking breaks all services and requires manual relinking next month; disable only `aiplatform.googleapis.com` at 99% and auto-re-enable on the 1st. |
+| macOS `launchd` `Errno 11` reading Drive `INBOX.md` | Grant Full Disk Access to your real `python3` binary (`open -R "$(python3 -c 'import os,sys;print(os.path.realpath(sys.executable))')"`) and run `pro service restart`. |
 
 ---
 

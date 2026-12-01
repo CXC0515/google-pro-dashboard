@@ -70,6 +70,14 @@
 | 云盘存储 | 本地挂载盘 / `shutil.disk_usage` | 读取本机可用空间与总容量 |
 | AI Studio 每日免费池 | 太平洋时间零点重置倒计时 | 每日免费额度无官方剩余量 API，故如实展示距重置倒计时 |
 | Flow 积分（可选） | `gflow` CLI 探针 | 未登录时收纳进「系统与项目 → 可激活」，连上后自动升至首屏第 5 卡 |
+| 用量热力图 / 健康线 / 双环分布 | 本地 `agy-powertools` 逐请求探针（可选） | 支持本轮周限额 / 今天 / 24h / 本周 / 近 30 天动态分桶与 Token / 请求 / 费用切换；未装插件时自动降级回 `agy-lens` |
+
+### 原生一键派单与三档危险级审批闭环（零第三方代理）
+在「任务审批」页（`http://127.0.0.1:7788/#approval`），驾驶舱直连本机运行中的 Antigravity 2.0 `ConversationService`（无需 T3 Code 或额外 API Key）：
+- **🟢 低危（Turbo 自动）**：纯文档、教学 HTML、摘要等只输出到 `04_DELIVERY/` 的任务；开启顶部「低危 Turbo」开关后，`INBOX.md` 进单可自动派发 `Flash` 执行。
+- **🟡 中危（默认半自动）**：普通代码修改停在 `READY`，人工选择 `Flash / Pro` 点「一键执行」，在隔离分支与 `worktree` 完工后自动冒进顶部「待审批工单」，审完 diff 点「批准合入」才进 `main`。
+- **🔴 高危（双闸门）**：删文件、改配置/凭据等高危任务入队即直接冒进顶部「待审批工单」，必须先点「批准并执行」才允许开工。
+- **产物直看与归档**：检测到 `04_DELIVERY/` 有交付 HTML/文档时，行内直接亮出「预览产物」按钮在浏览器一键打开；支持「归档」收纳与底部抽屉「取消归档」撤回，时间统一按 24 小时制北京时间展示。
 
 ---
 
@@ -151,6 +159,8 @@ AI Studio 网页版拥有每日免费百万上下文额度，但无法直接读�
 4. **挂本地 `post-commit` 钩子实现零手动更新**：
    - 在项目 `.git/hooks/post-commit` 放入轻量 Python 钩子，每次 `git commit` 自动将 `git ls-files` 跟踪的干净源码打包刷新到 `.ai/00_CODEBASE_SNAPSHOT.md`，并把最新提交摘要和日期自动写回 `AI-Projects/_REGISTRY.md`。
    - 需要审代码时，打开 https://aistudio.google.com 点 `+` → 从 Google 云端硬盘选 `00_CODEBASE_SNAPSHOT.md` 即可直接开审。
+5. **macOS 后台自动监听 `INBOX.md` 权限提示**：
+   - 守护进程每 8 秒监听 `AI-Projects/*/INBOX.md`。若在 macOS 上遇到后台日志出现 `Errno 11 Resource deadlock avoided`，说明 `launchd` 拉起的 `python3` 尚未获得 `~/Library/CloudStorage/` 读取权限：执行 `open -R "$(python3 -c 'import os,sys;print(os.path.realpath(sys.executable))')"` 将真实 `python3` 二进制拖入「系统设置 → 隐私与安全性 → 完全磁盘访问权限」并重启服务即可。
 
 ### 4.2 自动化线二：GCP $10 赠金 × Vertex AI 软硬结合防超支护栏
 

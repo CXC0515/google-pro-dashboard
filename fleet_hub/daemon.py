@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from datetime import datetime, timezone
-from .agy_quota_probe import query_conversation_run_state
+from .agy_quota_probe import dispatch_task_to_antigravity, inspect_conversation_progress
 from .approval_md import process_markdown_decisions, render_approval_center
 from .config import detect_ai_hub, load_secrets
 from .db import FleetDB
@@ -60,50 +60,72 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
                 else:
                     status = "WAITING_ASSETS"
 
-                db.upsert_task(
-                    {
-                        "task_id": item.task_id,
-                        "project": proj,
-                        "project_repo_path": meta["local_path"],
-                        "title": item.title,
-                        "source_file": item.source_file,
-                        "content_sha256": item.content_sha256,
-                        "raw_markdown": item.raw_markdown,
-                        "pool": triage.get("pool", "agy_core"),
-                        "zone": triage.get("zone", "YELLOW"),
-                        "status": status,
-                        "cost_summary": f"{triage.get('mode', 'rules')} · {asset_msg}",
-                        "triage_json": json.dumps(triage, ensure_ascii=False),
-                    }
-                )
+                task_record = {
+                    "task_id": item.task_id,
+                    "project": proj,
+                    "project_repo_path": meta["local_path"],
+                    "title": item.title,
+                    "source_file": item.source_file,
+                    "content_sha256": item.content_sha256,
+                    "raw_markdown": item.raw_markdown,
+                    "pool": triage.get("pool", "agy_core"),
+                    "zone": triage.get("zone", "YELLOW"),
+                    "status": status,
+                    "cost_summary": f"{triage.get('mode', 'rules')} · {asset_msg}",
+                    "triage_json": json.dumps(triage, ensure_ascii=False),
+                }
+                db.upsert_task(task_record)
                 db.add_event(item.task_id, "INGESTED", f"status={status} ({asset_msg})")
                 ingested.append(item.task_id)
+
+                # Turbo auto-dispatch for low-risk (GREEN) tasks when explicitly enabled
+                if status == "READY" and triage.get("zone") == "GREEN" and db.get_meta("turbo_low_risk_enabled", "0") == "1":
+                    ok_disp, _msg_disp, meta_disp = dispatch_task_to_antigravity(task_record, ai_hub, model="flash")
+                    if ok_disp:
+                        cid_disp = str(meta_disp.get("conversation_id") or "")
+                        db.update_task_fields(
+                            item.task_id,
+                            status="RUNNING",
+                            cost_summary=f"turbo:flash:{cid_disp[:8]}" if cid_disp else "turbo:flash",
+                        )
+                        db.add_event(item.task_id, "DISPATCHED", f"model=flash conversation_id={cid_disp}")
             elif existing["status"] == "WAITING_ASSETS":
                 assets_ok, asset_msg = verify_task_assets(ai_dir, item.raw_markdown, secrets.debounce_sec)
                 if assets_ok:
                     db.update_task_fields(existing["task_id"], status="READY", cost_summary=f"assets_ready · {asset_msg}")
                     db.add_event(existing["task_id"], "ASSETS_READY", asset_msg)
 
-    # 3.5. Sync RUNNING dispatched Antigravity conversations -> DONE when idle
-    for rtask in db.list_tasks(status="RUNNING", limit=20):
+    # 3.5. Sync RUNNING / NEEDS_INPUT dispatched Antigravity conversations -> NEEDS_INPUT / DONE
+    active_dispatched = db.list_tasks(status="RUNNING", limit=20) + db.list_tasks(status="NEEDS_INPUT", limit=20)
+    events_cache = db.recent_events(limit=60) if active_dispatched else []
+    for rtask in active_dispatched:
         tid = str(rtask.get("task_id") or "")
+        cur_st = str(rtask.get("status") or "")
         updated_raw = str(rtask.get("updated_at") or "")
         try:
             age_sec = (datetime.now(timezone.utc) - datetime.fromisoformat(updated_raw.replace("Z", "+00:00"))).total_seconds()
         except ValueError:
             age_sec = 999.0
-        if age_sec < 15.0:
+        if cur_st == "RUNNING" and age_sec < 15.0:
             continue
         conv_id = ""
-        for ev in db.recent_events(limit=40):
+        for ev in events_cache:
             if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
                 detail = str(ev.get("detail") or "")
                 if "conversation_id=" in detail:
                     conv_id = detail.split("conversation_id=", 1)[1].split()[0].strip()
                     break
-        if conv_id and query_conversation_run_state(conv_id) == "RUN_STATE_IDLE":
+        if not conv_id:
+            continue
+        prog = inspect_conversation_progress(conv_id)
+        if prog == "NEEDS_INPUT" and cur_st != "NEEDS_INPUT":
+            db.update_task_fields(tid, status="NEEDS_INPUT")
+            db.add_event(tid, "NEEDS_INPUT", f"conversation {conv_id[:8]} awaiting user confirmation")
+        elif prog == "DONE":
             db.update_task_fields(tid, status="DONE")
             db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle")
+        elif prog == "RUNNING" and cur_st == "NEEDS_INPUT":
+            db.update_task_fields(tid, status="RUNNING")
 
     # 4. Check monthly quota harvesters (22nd / 24th)
     harvester_alerts = check_monthly_harvesters(db, secrets)

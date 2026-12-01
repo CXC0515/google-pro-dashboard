@@ -529,6 +529,30 @@ def query_conversation_run_state(conversation_id: str, timeout: float = 2.5) -> 
     return None
 
 
+def inspect_conversation_progress(conversation_id: str, timeout: float = 2.5) -> str:
+    """Distinguish RUNNING, NEEDS_INPUT (blocked on tool approval), DONE, or UNKNOWN."""
+    cid = str(conversation_id or "").strip()
+    if not cid:
+        return "UNKNOWN"
+    run_state = query_conversation_run_state(cid, timeout=timeout)
+    if run_state == "RUN_STATE_RUNNING":
+        return "RUNNING"
+    if run_state != "RUN_STATE_IDLE":
+        return "UNKNOWN"
+    # Check local transcript tail to detect pending tool_calls waiting for user confirmation
+    tpath = Path.home() / ".gemini" / "antigravity" / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+    try:
+        if tpath.exists():
+            lines = [ln for ln in tpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+            if lines:
+                last = json.loads(lines[-1])
+                if isinstance(last, dict) and last.get("type") == "PLANNER_RESPONSE" and last.get("tool_calls"):
+                    return "NEEDS_INPUT"
+    except (OSError, json.JSONDecodeError, ValueError):
+        pass
+    return "DONE"
+
+
 def dispatch_task_to_antigravity(
     task: dict[str, Any],
     ai_hub: Path,
