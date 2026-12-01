@@ -1041,25 +1041,44 @@ def render_cockpit_page(
             f"</article>"
         )
 
+    active_others = [tk for tk in others if str(tk.get("status") or "") != "ARCHIVED"]
+    archived_others = [tk for tk in others if str(tk.get("status") or "") == "ARCHIVED"]
+
     history_row_list: list[str] = []
-    for tk in others[:12]:
+    for tk in active_others[:12]:
         st = str(tk.get("status") or "")
         tid = str(tk.get("task_id") or "")
         st_cls = "live" if st == "RUNNING" else ("stale" if st in ("READY", "REVISION_REQUESTED") else "muted")
+        archive_form = (
+            f'<form method="POST" action="/api/archive-task" data-async="1" class="dispatch-row-form">'
+            f"{state_inputs}"
+            f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
+            f'<span class="lg-press-wrap"><button type="submit" class="btn ghost dispatch-arch-btn">{html.escape("归档" if not is_en else "Archive")}</button></span>'
+            f"</form>"
+        )
         if st in ("READY", "REVISION_REQUESTED", "FAILED"):
             action_cell = (
+                f'<div class="dispatch-cell-actions">'
                 f'<form method="POST" action="/api/dispatch-task" data-async="1" class="dispatch-row-form">'
                 f"{state_inputs}"
                 f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
                 f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
-                f'<option value="flash">Flash</option><option value="pro">Pro</option></select>'
-                f'<button type="submit" class="btn primary dispatch-row-btn">{html.escape("一键执行" if not is_en else "Run Now")}</button>'
+                f'<option value="flash">{html.escape("Flash (省池)" if not is_en else "Flash (Fast)")}</option>'
+                f'<option value="pro">{html.escape("Pro (主力)" if not is_en else "Pro (Deep)")}</option></select>'
+                f'<span class="lg-press-wrap"><button type="submit" class="btn primary lg-glass-btn dispatch-row-btn">{html.escape("一键执行" if not is_en else "Run Now")}</button></span>'
                 f"</form>"
+                f"{archive_form}"
+                f"</div>"
             )
         elif st == "RUNNING":
-            action_cell = f'<span class="source-badge live">{html.escape("执行中" if not is_en else "Running")}</span>'
+            action_cell = (
+                f'<div class="dispatch-cell-actions">'
+                f'<span class="source-badge live">{html.escape("执行中" if not is_en else "Running")}</span>'
+                f"{archive_form}"
+                f"</div>"
+            )
         else:
-            action_cell = '<span class="muted">-</span>'
+            action_cell = f'<div class="dispatch-cell-actions">{archive_form}</div>'
         history_row_list.append(
             f"<tr><th><code>{html.escape(tid)}</code></th>"
             f"<td>{html.escape(str(tk['project']))}</td>"
@@ -1069,6 +1088,29 @@ def render_cockpit_page(
             f"<td>{action_cell}</td></tr>"
         )
     history_rows = "".join(history_row_list)
+
+    if archived_others:
+        arch_rows_html = "".join(
+            f"<tr><th><code>{html.escape(str(tk['task_id']))}</code></th>"
+            f"<td>{html.escape(str(tk['project']))}</td>"
+            f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
+            f"<td><span class='source-badge muted'>{html.escape('已归档' if not is_en else 'ARCHIVED')}</span></td>"
+            f"<td class='num'>{html.escape(str(tk['updated_at']))}</td></tr>"
+            for tk in archived_others[:20]
+        )
+        archived_section_html = (
+            f'<details class="card archive-drawer">'
+            f'<summary class="archive-summary">'
+            f'<span class="card-title">{html.escape("已归档任务" if not is_en else "Archived Tasks")}</span>'
+            f'<span class="status-pill num">{len(archived_others)}</span>'
+            f"</summary>"
+            f'<div class="table-wrap archive-table-wrap">'
+            f'<table><thead><tr><th>{html.escape(t["th_id"])}</th><th>{html.escape(t["th_proj"])}</th><th>{html.escape(t["th_title"])}</th><th>{html.escape(t["th_status"])}</th><th>{html.escape(t["th_updated"])}</th></tr></thead>'
+            f"<tbody>{arch_rows_html}</tbody></table>"
+            f"</div></details>"
+        )
+    else:
+        archived_section_html = ""
 
     # View 3: System, Pending Pools, GCP Grants, Advisor & AI-Projects Matrix
     pending_body = (
@@ -1407,7 +1449,7 @@ def render_cockpit_page(
       <section class="card">
         <div class="card-head">
           <h2 class="card-title">{html.escape(t['sec_history'])}</h2>
-          <span class="status-pill num">{len(others)}</span>
+          <span class="status-pill num">{len(active_others)}</span>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_history'])}">
           <table>
@@ -1416,6 +1458,7 @@ def render_cockpit_page(
           </table>
         </div>
       </section>
+      {archived_section_html}
     </div>
   </section>
 

@@ -1783,6 +1783,33 @@ class TestProDashboardV1(unittest.TestCase):
                 with self.assertRaises(urllib.error.HTTPError) as ctx:
                     urllib.request.urlopen(req2, timeout=5)
                 self.assertEqual(ctx.exception.code, 400)
+
+                # Archive the task and verify it transitions to ARCHIVED & renders in archive-drawer
+                req_arch = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/archive-task",
+                    data=json.dumps({"csrf": csrf, "task_id": "demo-20261201-abcd1234"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_arch, timeout=5) as resp_arch:
+                    self.assertEqual(resp_arch.status, 200)
+                    self.assertTrue(json.loads(resp_arch.read().decode())["ok"])
+                archived = db.get_task("demo-20261201-abcd1234")
+                assert archived is not None
+                self.assertEqual(archived["status"], "ARCHIVED")
+                html_arch = render_cockpit_page(
+                    runtime=RuntimeSecrets(),
+                    csrf_token="csrf-disp",
+                    awaiting=[],
+                    others=db.list_tasks(limit=10),
+                    pools=[],
+                    advisor=[],
+                    bridges=[],
+                    repos=[],
+                    lang="zh",
+                )
+                self.assertIn("archive-drawer", html_arch)
+                self.assertIn("已归档任务", html_arch)
             finally:
                 server.shutdown()
 
