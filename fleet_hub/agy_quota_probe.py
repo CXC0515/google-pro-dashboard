@@ -416,6 +416,63 @@ def parse_user_status_snapshot(
     }
 
 
+_POWERTOOLS_PROBE_JS = r"""
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+const [ptDir, agyDir] = process.argv.slice(1);
+const { usageDashboard } = await import(pathToFileURL(join(ptDir, 'lib', 'analytics.mjs')).href);
+const { createPricingStore, estimateCost, modelKey } = await import(pathToFileURL(join(ptDir, 'lib', 'pricing.mjs')).href);
+const dash = usageDashboard(agyDir);
+const rates = createPricingStore(agyDir).get().rates;
+const cutoff = Date.now() - 95 * 86400 * 1000;
+const raw = Array.isArray(dash?.requests) ? dash.requests : [];
+const reqs = [];
+for (const r of raw) {
+  const ts = Number(r?.timestampMs);
+  if (!Number.isFinite(ts) || ts < cutoff) continue;
+  const cost = estimateCost(r, rates, { pricingMode: 'standard' });
+  reqs.push({
+    t: Math.round(ts),
+    m: modelKey(r.model || '') || String(r.model || 'unknown'),
+    i: Number(r.inputTokens) || 0,
+    c: Number(r.cacheReadTokens) || 0,
+    o: Number(r.outputTokens) || 0,
+    u: Number.isFinite(cost) ? Number(cost.toFixed(6)) : 0,
+    s: r.status === 'error' ? 'err' : 'ok',
+  });
+}
+reqs.sort((a, b) => a.t - b.t);
+const trimmed = reqs.length > 4000 ? reqs.slice(-4000) : reqs;
+process.stdout.write(JSON.stringify({ source: 'agy-powertools', requests: trimmed }));
+""".strip()
+
+
+def fetch_powertools_requests(timeout: float = 3.5) -> dict[str, Any] | None:
+    """Optionally read per-request telemetry from local `agy-powertools` plugin."""
+    node_bin = resolve_tool_bin("node")
+    if node_bin is None:
+        return None
+    pt_dir = Path.home() / ".gemini" / "config" / "plugins" / "agy-powertools"
+    agy_dir = Path.home() / ".gemini" / "antigravity"
+    if not (pt_dir / "lib" / "analytics.mjs").exists() or not agy_dir.exists():
+        return None
+    try:
+        proc = subprocess.run(
+            wrap_cmd([str(node_bin), "--input-type=module", "-e", _POWERTOOLS_PROBE_JS, str(pt_dir), str(agy_dir)]),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        if proc.returncode != 0 or "{" not in proc.stdout:
+            return None
+        data = json.loads(proc.stdout[proc.stdout.index("{") :])
+        if not isinstance(data, dict) or not isinstance(data.get("requests"), list):
+            return None
+        return data
+    except (subprocess.SubprocessError, OSError, json.JSONDecodeError, ValueError):
+        return None
+
+
 def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
     """Optionally read today/7d API-equivalent cost from `agy-lens --json`."""
     cli = resolve_tool_bin("agy-lens")
@@ -589,6 +646,17 @@ def probe_antigravity_quotas(db: FleetDB, privacy: bool = False) -> tuple[list[d
             except json.JSONDecodeError:
                 lens_stats = None
 
+    pt_stats = fetch_powertools_requests()
+    if pt_stats is not None:
+        db.set_meta("telemetry_agy_powertools_json", json.dumps(pt_stats, ensure_ascii=False))
+    else:
+        cached_pt = db.get_meta("telemetry_agy_powertools_json", "")
+        if cached_pt:
+            try:
+                pt_stats = json.loads(cached_pt)
+            except json.JSONDecodeError:
+                pt_stats = None
+
     if snap is None:
         return (
             [
@@ -619,7 +687,7 @@ def probe_antigravity_quotas(db: FleetDB, privacy: bool = False) -> tuple[list[d
                     "pct": None,
                 },
             ],
-            {"live": False, "lens": lens_stats},
+            {"live": False, "lens": lens_stats, "powertools": pt_stats},
         )
 
     tier = snap.get("tier") or snap.get("plan_name") or "Antigravity"
@@ -763,4 +831,4 @@ def probe_antigravity_quotas(db: FleetDB, privacy: bool = False) -> tuple[list[d
                 }
             )
 
-    return cards, {"live": live_ok, "snapshot": snap, "lens": lens_stats}
+    return cards, {"live": live_ok, "snapshot": snap, "lens": lens_stats, "powertools": pt_stats}

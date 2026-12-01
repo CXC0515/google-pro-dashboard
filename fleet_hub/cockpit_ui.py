@@ -623,6 +623,7 @@ def render_cockpit_page(
     repos: list[dict[str, Any]],
     routing: dict[str, Any] | None = None,
     lens: dict[str, Any] | None = None,
+    powertools: dict[str, Any] | None = None,
     capabilities: dict[str, Any] | None = None,
     msg: str = "",
     ok_flag: str = "",
@@ -671,6 +672,17 @@ def render_cockpit_page(
             f'<div class="gauge-unit">{_concentric_gauge_svg("agy_gemini_weekly", None, None)}'
             f'<div class="gauge-meta"><div class="gauge-model">{html.escape(t["runtime_fallback"])}</div></div></div>'
         )
+
+    pt_resets: dict[str, str] = {}
+    for p in agy_pools:
+        pmeta = p.get("meta") if isinstance(p.get("meta"), dict) else {}
+        wwk = pmeta.get("window_weekly") if isinstance(pmeta.get("window_weekly"), dict) else {}
+        rt = str(wwk.get("reset_time") or "").strip()
+        if rt:
+            if p.get("pool") == "agy_gemini_weekly":
+                pt_resets["gemini"] = rt
+            elif p.get("pool") == "agy_claude_5h":
+                pt_resets["claude"] = rt
 
     # Routing Verdict & 7d ROI Energy Card
     plan_cost = max(1.0, float(runtime.plan_monthly_usd or 19.99))
@@ -1255,71 +1267,69 @@ def render_cockpit_page(
 
   <section id="view-roi" class="view" role="tabpanel" aria-labelledby="tab-roi">
     <div class="stack">
+      <div class="pt-toolbar">
+        <select id="ptRangeSelect" class="pt-range-select" aria-label="{html.escape('统计时间范围' if not is_en else 'Analytics range')}">
+          <option value="weeklyQuota">{html.escape('本轮周限额内用量' if not is_en else 'Current weekly quota')}</option>
+          <option value="today">{html.escape('今天' if not is_en else 'Today')}</option>
+          <option value="24h">{html.escape('最近 24 小时' if not is_en else 'Last 24 hours')}</option>
+          <option value="week">{html.escape('本周' if not is_en else 'This week')}</option>
+          <option value="30d">{html.escape('近 30 天' if not is_en else 'Last 30 days')}</option>
+        </select>
+        <span id="ptRangeSummary" class="pt-range-sub num"></span>
+      </div>
+
       <div class="tok-kpi-grid">
         <article class="card tok-kpi">
-          <span class="tok-kpi-lbl">{html.escape('累计总 Tokens' if not is_en else 'Total Tokens')}</span>
-          <span class="tok-kpi-val num">{_fmt_tok(int((lens or {}).get('all_tokens') or 0))}</span>
-          <span class="tok-kpi-sub num">{html.escape('输入 ' if not is_en else 'In ')}{_fmt_tok(int((lens or {}).get('input_tokens') or 0))} / {html.escape('输出 ' if not is_en else 'Out ')}{_fmt_tok(int((lens or {}).get('output_tokens') or 0))}</span>
+          <span class="tok-kpi-lbl">{html.escape('总 Tokens' if not is_en else 'Total Tokens')}</span>
+          <span class="tok-kpi-val num" id="ptKpiTokens">{_fmt_tok(int((lens or {}).get('all_tokens') or 0))}</span>
+          <span class="tok-kpi-sub num" id="ptKpiTokensSub">{html.escape('输入 ' if not is_en else 'In ')}{_fmt_tok(int((lens or {}).get('input_tokens') or 0))} / {html.escape('输出 ' if not is_en else 'Out ')}{_fmt_tok(int((lens or {}).get('output_tokens') or 0))}</span>
         </article>
         <article class="card tok-kpi">
           <span class="tok-kpi-lbl">{html.escape('缓存命中率' if not is_en else 'Cache Hit Rate')}</span>
-          <span class="tok-kpi-val num" style="color:var(--ok);">{float((lens or {}).get('cache_hit_pct') or 0.0):.1f}%</span>
-          <span class="tok-kpi-sub num">{html.escape('缓存复用 ' if not is_en else 'Cache read ')}{_fmt_tok(int((lens or {}).get('cache_read_tokens') or 0))}</span>
+          <span class="tok-kpi-val num" id="ptKpiCache" style="color:var(--ok);">{float((lens or {}).get('cache_hit_pct') or 0.0):.1f}%</span>
+          <span class="tok-kpi-sub num" id="ptKpiCacheSub">{html.escape('缓存复用 ' if not is_en else 'Cache read ')}{_fmt_tok(int((lens or {}).get('cache_read_tokens') or 0))}</span>
         </article>
         <article class="card tok-kpi">
-          <span class="tok-kpi-lbl">{html.escape('累计调用' if not is_en else 'Total Calls')}</span>
-          <span class="tok-kpi-val num">{int((lens or {}).get('all_calls') or (lens or {}).get('d7_calls') or 0):,}</span>
-          <span class="tok-kpi-sub num">{html.escape('活跃 ' if not is_en else 'Active ')}{int((lens or {}).get('active_days') or 0)} {html.escape('天' if not is_en else 'days')} / {int((lens or {}).get('conversations') or 0)} {html.escape('会话' if not is_en else 'chats')}</span>
+          <span class="tok-kpi-lbl">{html.escape('请求次数' if not is_en else 'Requests')}</span>
+          <span class="tok-kpi-val num" id="ptKpiReqs">{int((lens or {}).get('all_calls') or (lens or {}).get('d7_calls') or 0):,}</span>
+          <span class="tok-kpi-sub num" id="ptKpiReqsSub">{html.escape('活跃 ' if not is_en else 'Active ')}{int((lens or {}).get('active_days') or 0)} {html.escape('天' if not is_en else 'days')}</span>
         </article>
         <article class="card tok-kpi">
-          <span class="tok-kpi-lbl">{html.escape('30d 等价价值' if not is_en else '30d API Value')}</span>
-          <span class="tok-kpi-val num">{html.escape('$••.••' if privacy else f'${float((lens or {}).get("d30_usd") or d7_usd):,.1f}')}</span>
-          <span class="tok-kpi-sub num">{(float((lens or {}).get("d30_usd") or d7_usd) / plan_cost):.2f}× {html.escape('回本' if not is_en else 'ROI')}</span>
+          <span class="tok-kpi-lbl">{html.escape('API 等价费用' if not is_en else 'API-Eqv Cost')}</span>
+          <span class="tok-kpi-val num" id="ptKpiCost">{html.escape('$••.••' if privacy else f'${float((lens or {}).get("d30_usd") or d7_usd):,.2f}')}</span>
+          <span class="tok-kpi-sub num" id="ptKpiCostSub">{(float((lens or {}).get("d30_usd") or d7_usd) / plan_cost):.2f}× {html.escape('回本' if not is_en else 'ROI')}</span>
         </article>
       </div>
 
-      <section class="card">
+      <section class="card pt-card">
         <div class="card-head">
-          <h2 class="card-title">{html.escape('算力活动热力图（91 天 + 今日 24h）' if not is_en else 'Activity Heatmap (91d + Today 24h)')}</h2>
-          <span class="status-pill num">{int((lens or {}).get('active_days') or 0)} {html.escape('天活跃' if not is_en else 'active days')}</span>
-        </div>
-        <div class="hm-dual">
-          <div class="hm-panel">
-            <div class="hm-subhead"><span>{html.escape('近 91 天按天分布' if not is_en else '91-Day Daily Grid')}</span></div>
-            {_render_heatmap_html(list((lens or {}).get('heatmap') or []), is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
-          </div>
-          <div class="hm-panel">
-            <div class="hm-subhead">
-              <span>{html.escape('今日 24 小时按时段分布' if not is_en else 'Today Hourly Intensity (00-23)')}</span>
-              <span class="num">{int((lens or {}).get('today_calls') or 0)} {html.escape('次调用' if not is_en else 'calls')}</span>
-            </div>
-            {_render_hourly_heatmap_html(list((lens or {}).get('hourly_today') or []), is_en)}
+          <h2 class="card-title">{html.escape('用量热力图' if not is_en else 'Usage Heatmap')}</h2>
+          <div class="pt-metric-tabs" id="ptMetricTabs" role="tablist">
+            <button type="button" class="pt-mtab is-active" data-metric="tokens" role="tab" aria-selected="true">Token</button>
+            <button type="button" class="pt-mtab" data-metric="requests" role="tab" aria-selected="false">{html.escape('请求' if not is_en else 'Requests')}</button>
+            <button type="button" class="pt-mtab" data-metric="cost" role="tab" aria-selected="false">{html.escape('费用' if not is_en else 'Cost')}</button>
           </div>
         </div>
+        <div id="ptHeatmap" class="pt-heat-grid" aria-label="{html.escape('用量热力图' if not is_en else 'Usage Heatmap')}"></div>
+        <div id="ptHeatAxis" class="pt-heat-axis num"></div>
       </section>
 
-      <div class="roi-split">
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">{html.escape(t['sec_roi_chart'])}</h2>
-            <div class="roi-kpis">
-              <span class="status-pill num">{html.escape('今日 ' if not is_en else 'Today ')}{html.escape('$••.••' if privacy else f'${float((lens or {}).get("today_usd") or 0.0):,.1f}')}</span>
-              <span class="status-pill num">7d {html.escape('$••.••' if privacy else f'${d7_usd:,.1f}')} ({(d7_usd / plan_cost):.2f}×)</span>
-            </div>
-          </div>
-          <div class="roi-chart-wrap">
-            {_render_roi_chart_svg(list((lens or {}).get('daily') or []), plan_cost, privacy, is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
-          </div>
-        </section>
+      <section class="card pt-card">
+        <div class="card-head">
+          <h2 class="card-title">{html.escape('模型健康时间线' if not is_en else 'Model Health Timeline')}</h2>
+          <span id="ptHealthOverall" class="pt-health-overall num"></span>
+        </div>
+        <div id="ptHealthRows" class="pt-health-rows"></div>
+      </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">{html.escape('模型消耗分布' if not is_en else 'Model Breakdown')}</h2>
-            <span class="status-pill num">{len(list((lens or {}).get('by_model') or []))}</span>
-          </div>
-          {_render_model_breakdown_html(list((lens or {}).get('by_model') or []), privacy, is_en)}
-        </section>
-      </div>
+      <section class="card pt-card">
+        <div class="card-head">
+          <h2 class="card-title">{html.escape('用量分布' if not is_en else 'Usage Distribution')}</h2>
+          <span id="ptDistBadge" class="status-pill num"></span>
+        </div>
+        <div id="ptDistRings" class="pt-dist-rings"></div>
+        <div id="ptDistTable" class="pt-dist-table"></div>
+      </section>
 
       <section class="card">
         <div class="card-head">
@@ -1525,6 +1535,24 @@ def render_cockpit_page(
   </form>
 </dialog>
 
+<div id="ptTooltip" class="pt-tooltip num" role="tooltip" hidden></div>
+<script id="ptData" type="application/json">{json.dumps({
+    "requests": list((powertools or {}).get("requests") or []),
+    "resets": pt_resets,
+    "planCost": plan_cost,
+    "privacy": bool(privacy),
+    "lang": use_lang,
+    "fallback": {
+        "all_tokens": int((lens or {}).get("all_tokens") or 0),
+        "input_tokens": int((lens or {}).get("input_tokens") or 0),
+        "output_tokens": int((lens or {}).get("output_tokens") or 0),
+        "cache_read_tokens": int((lens or {}).get("cache_read_tokens") or 0),
+        "cache_hit_pct": float((lens or {}).get("cache_hit_pct") or 0.0),
+        "all_calls": int((lens or {}).get("all_calls") or (lens or {}).get("d7_calls") or 0),
+        "d30_usd": float((lens or {}).get("d30_usd") or d7_usd or 0.0),
+        "by_model": list((lens or {}).get("by_model") or []),
+    },
+}, ensure_ascii=False).replace("</", "<\\/")}</script>
 <script>
 {js_block}
 </script>

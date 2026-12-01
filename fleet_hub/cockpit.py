@@ -427,6 +427,7 @@ class CockpitServer:
             advisor=snap["advisor"],
             routing=snap.get("routing"),
             lens=snap.get("lens"),
+            powertools=snap.get("powertools"),
             bridges=snap["bridges"],
             capabilities=snap.get("capabilities"),
             repos=repos,

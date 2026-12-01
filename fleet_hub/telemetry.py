@@ -696,7 +696,7 @@ def collect_live_telemetry(
             _probe_paid_api(db),
         ]
 
-    meta_out = {"lens": agy_meta.get("lens")}
+    meta_out = {"lens": agy_meta.get("lens"), "powertools": agy_meta.get("powertools")}
     with _CACHE_LOCK:
         if force:
             _CACHE_BY_PRIVACY.clear()
@@ -726,7 +726,9 @@ def collect_cockpit_snapshot(
     use_privacy = secrets.fleet_privacy_mode if privacy is None else bool(privacy)
     cards = collect_live_telemetry(db, ai_hub, force=force, privacy=use_privacy)
     with _CACHE_LOCK:
-        lens_stats = ((_CACHE_BY_PRIVACY.get(use_privacy) or {}).get("meta") or {}).get("lens")
+        cached_meta = (_CACHE_BY_PRIVACY.get(use_privacy) or {}).get("meta") or {}
+        lens_stats = cached_meta.get("lens")
+        pt_stats = cached_meta.get("powertools")
     if lens_stats is None:
         cached_lens = db.get_meta("telemetry_agy_lens_json", "")
         if cached_lens:
@@ -734,6 +736,13 @@ def collect_cockpit_snapshot(
                 lens_stats = json.loads(cached_lens)
             except json.JSONDecodeError:
                 lens_stats = None
+    if pt_stats is None:
+        cached_pt = db.get_meta("telemetry_agy_powertools_json", "")
+        if cached_pt:
+            try:
+                pt_stats = json.loads(cached_pt)
+            except json.JSONDecodeError:
+                pt_stats = None
 
     advisor = build_burn_recommendations(cards, lens_stats=lens_stats, secrets=secrets)
     routing = compute_routing_verdict(cards, lens_stats=lens_stats, secrets=secrets)
@@ -750,5 +759,6 @@ def collect_cockpit_snapshot(
         "routing": routing,
         "bridges": bridges,
         "lens": lens_stats,
+        "powertools": pt_stats,
         "capabilities": capabilities,
     }
