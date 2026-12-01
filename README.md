@@ -1,34 +1,48 @@
 # Google AI Pro Dashboard (`Fleet-Hub v3.0 Pro Edition`)
 
-> A local compute telemetry & routing cockpit tailored for **Google AI Pro (\$19.99/mo)** subscribers. Adapted from [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) under the MIT License, keeping full `PLAN_TIER=ultra` compatibility.
+> A local compute telemetry & routing cockpit tailored for **Google AI Pro ($19.99/mo)** subscribers. Adapted from [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) under the MIT License, keeping full `PLAN_TIER=ultra` compatibility.
 
 [中文完整指南](./README.zh-CN.md) | [Architecture](./docs/ARCHITECTURE.md) | [iOS 27 UI Spec](./docs/UI-REDESIGN-IOS27.md) | [Setup Guide](./docs/SETUP-FROM-SCRATCH.md)
+
+### Live Cockpit (iOS 27 Liquid Glass Dark Theme, `?privacy=1` enabled)
+
+![Google AI Pro Dashboard Live Screenshot](./docs/assets/cockpit-pro-ios27.png)
 
 ---
 
 ## 1. What It Does
 
-A single **Google AI Pro (\$19.99/mo)** plan includes multiple independent compute pools that do not compete for the same quota:
+A single **Google AI Pro ($19.99/mo)** plan includes multiple independent compute pools that do not compete for the same quota:
 - **Local Antigravity Coding Pools**: Gemini and Claude each have an independent 5h rolling window plus a 7d weekly pool.
 - **Google Colab GPU**: 200 CU/month (~100+ hours on an L4 GPU) for heavy scripts, benchmarks, and batch rendering.
-- **Google Cloud Credits**: \$10/month recurring billing credit usable for Paid Gemini API, Vertex AI, or lightweight Cloud Run services.
+- **Google Cloud Credits**: $10/month recurring billing credit usable for Paid Gemini API, Vertex AI, or lightweight Cloud Run services.
 - **AI Studio Web**: Daily-resetting 1M-token free pool for whole-repo code review, long docs, and video/audio audits.
 - **Google Drive Storage** and optional **Flow Credits**.
 
-This repository serves a zero-dependency **macOS System Monitor × iOS 27 Liquid Glass** dashboard at `http://127.0.0.1:7788` so you can see every pool at a glance and route work automatically.
+This repository serves a zero-dependency **macOS System Monitor × iOS 27 Liquid Glass** dashboard at `http://127.0.0.1:7788` so you can inspect every pool at a glance and route work automatically.
 
 ---
 
-## 2. Dashboard Walkthrough
+## 2. Dashboard Walkthrough & Telemetry Transparency
 
 - **Top Floating Island**: Segmented navigation (`Overview / Approvals / System & Projects`) powered by native `/assets/lg/*` refraction, plus Refresh (`R`), Settings (`S`), Privacy Mask (`?privacy=1`), Language (`?lang=en|zh`), and persistent Light/Dark theme toggle.
 - **Overview Tab**:
   - **Dual 140px Concentric Gauges**: Outer ring = 5h rolling quota, inner ring = 7d weekly quota.
-  - **Routing Verdict & \$19.99 ROI Card**: Recommended coding/triage model chips (click to copy), 7d API-equivalent value bar from `Agy Lens` (`1×` break-even marker), and one-click `Wake 5h Pool`.
+  - **Routing Verdict & $19.99 ROI Card**: Recommended coding/triage model chips (click to copy), 7d API-equivalent value bar from `Agy Lens` (`1×` break-even marker), and one-click `Wake 5h Pool`.
   - **Adaptive 4/5-Tile Compute Widgets**: Colab GPU, GCP Credits (auto USD conversion for non-USD billing accounts like `JPY` + one-click sync), Drive Storage, AI Studio daily countdown ring, plus Flow automatically when connected.
   - **Bottom Status Dock**: Live status pills for `Antigravity`, `Agy Lens`, `Agent Desktop` (macOS Accessibility tree CLI; shows hollow dot under `launchd` due to per-app macOS TCC scoping — verify in terminal via `agent-desktop status`), and `Alerts` (Apprise webhook notifications), plus one-click GitHub update check.
 - **Approvals Tab**: Worktree merge review tickets and task history (empty until background tasks are submitted via `pro register-delivery`).
 - **System & Projects Tab**: Optional pools ready to activate, active GCP grants & expiry table, Pro Burn Advisor recommendations, and the `AI-Projects` matrix loaded from `_REGISTRY.md`.
+
+| Pool | Live Data Source | Notes |
+|---|---|---|
+| Antigravity Gemini / Claude | Local Antigravity Language Server RPC | Real 5h + 7d remaining percentages and reset clocks |
+| 7d ROI Energy Meter | Local `agy-lens` usage ledger | 7-day API-equivalent USD value divided by $19.99 |
+| Colab GPU (200 CU) | `colab usage` CLI | Live remaining CU and active runtime count |
+| GCP Credits ($10/mo) | Headless Playwright GCP Billing table probe | Active grant count, remaining/used, expiry, auto FX to USD |
+| Drive Storage | Local mount / `shutil.disk_usage` | Available and total capacity |
+| AI Studio Daily Pool | Pacific midnight reset countdown | No remaining-quota API exists; displays honest reset timer |
+| Flow Credits (optional) | `gflow` CLI probe | Stays collapsed until signed in, then promotes to tile #5 |
 
 ---
 
@@ -77,8 +91,8 @@ pro doctor                           # Check local runtime and external tool hea
    ```
 4. Add a local `.git/hooks/post-commit` hook that packs `git ls-files` into `.ai/00_CODEBASE_SNAPSHOT.md` and updates `_REGISTRY.md` automatically after every commit. In AI Studio Web, attach `00_CODEBASE_SNAPSHOT.md` from Drive for full-codebase reviews.
 
-### 4.2 GCP \$10 Credits × Vertex AI 99% Budget Guard (No Billing Unlink)
-1. Claim your monthly \$10 credit via [Google Developer Program](https://developers.google.com/program) or [Google AI Studio](https://aistudio.google.com/) and link it to a Cloud Billing account (no external promo code required).
+### 4.2 GCP $10 Credits × Vertex AI 99% Budget Guard (No Billing Unlink)
+1. Claim your monthly $10 credit via [Google Developer Program](https://developers.google.com/program) or [Google AI Studio](https://aistudio.google.com/) and link it to a Cloud Billing account (no external promo code required).
 2. Authenticate `gcloud`, link your project, enable Vertex AI & guard APIs, and create a gross-spend monthly budget (`--credit-types-treatment=exclude-all-credits`, e.g. `10USD` or `1500JPY`) with 50% / 80% / 95% / 99% email alerts + Pub/Sub topic `vertex-budget-guard`.
 3. Deploy a minimal-privilege Gen2 Cloud Function that disables `aiplatform.googleapis.com` at `>= 99%` (keeping billing linked), plus a Cloud Scheduler job on the 1st of each month (`5 0 1 * *`) to re-enable `aiplatform.googleapis.com` automatically.
 4. **Emergency manual re-enable command** (if triggered mid-month):
@@ -88,7 +102,18 @@ pro doctor                           # Check local runtime and external tool hea
 
 ---
 
-## 5. Tests & License
+## 5. Common Pitfalls
+
+| Pitfall | Recommended Practice |
+|---|---|
+| Trying to double quota via Family Group | Antigravity quota is shared across the family; Colab & GCP credits are primary-account only. Use independent Pro accounts + `pro switch-account`. |
+| Backing up `.git` repos via Google Drive | Always click Skip on computer folder sync; symlink only `.ai` for clean snapshots and Markdown handoffs. |
+| Missing `--credit-types-treatment=exclude-all-credits` | Without it, promotional credits zero out net spend and budget alerts never fire before credits are exhausted. |
+| Unlinking billing on budget hit | Unlinking breaks all services and requires manual relinking next month; disable only `aiplatform.googleapis.com` at 99% and auto-re-enable on the 1st. |
+
+---
+
+## 6. Tests & License
 
 ```bash
 python3 -m unittest discover -s tests -v

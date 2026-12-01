@@ -74,7 +74,7 @@ def _github_get_json(url: str, secrets: RuntimeSecrets, timeout: float = 15.0) -
         headers={
             "Accept": "application/vnd.github+json",
             "Accept-Encoding": "gzip",
-            "User-Agent": f"google-ultra-maximizer/{__version__}",
+            "User-Agent": f"google-pro-dashboard/{__version__}",
         },
         method="GET",
     )

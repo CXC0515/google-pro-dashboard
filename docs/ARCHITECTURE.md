@@ -1,56 +1,65 @@
-# Architecture (`Google AI Ultra Maximizer`)
+# Architecture (`Google AI Pro Dashboard`)
 
-Designed around Matt Pocock's **Deep Modules** (`codebase-design`) and **Software Factory** (`software-factory`) principles: keep custom Python small and deep, execute directly inside **native Antigravity 2.0**, delegate heavy capabilities to proven open-source **Wheels**, and verify every seam through public interfaces.
+Designed around **Deep Modules** and **Control-Loop Observability**: keep the local Python runtime zero-dependency and thin, execute coding directly inside **native Antigravity 2.0**, offload heavy compute to **Colab L4 GPU**, **AI Studio Web (1M context)**, and **GCP / Vertex AI**, and present every pool in a single-screen **macOS System Monitor × iOS 27 Liquid Glass** cockpit.
 
-## System Topology (Pure Native Antigravity + Fleet-Hub)
+## System Topology
 
 ```mermaid
-flowchart LR
-    User["Developer (Antigravity 2.0 IDE / agy CLI / Swarm)"]
-    Cockpit["Fleet-Hub (:7788 Spatial Observatory) & ultra CLI"]
-    AgyLS["Antigravity Language Server (Loopback RPC)"]
-    Lens["Agy Lens (Aoike123/agy-lens)"]
-    Desktop["Agent Desktop (vercel-labs/agent-desktop AX)"]
-    Flow["Google Flow (gflow-cli nzlxg)"]
-    Colab["Google Colab L4 (google-colab-cli)"]
-    GCP["GCP Credits (Cloud VM + Batch API)"]
-    Apprise["Apprise (caronc/apprise)"]
+flowchart TB
+    subgraph Native["Native Antigravity 2.0 & External Wheels"]
+        AGY["Antigravity 2.0\n(Dual 5h + 7d Pools)"]
+        LENS["Agy Lens\n(Local 7d API-Equivalent ROI)"]
+        AD["Agent Desktop\n(macOS AX Tree Automation)"]
+        CLI["Colab CLI + Flow + GCP Probe"]
+    end
 
-    User -->|"Native Coding / Swarm / Subagents"| AgyLS
-    User -->|"AX Automation & Chrome Deep Research"| Desktop
-    Cockpit -->|"GetUserStatus + RetrieveUserQuotaSummary"| AgyLS
-    Cockpit -->|"API-Equivalent ROI"| Lens
-    Cockpit -->|"Silent HTTPS RPC"| Flow
-    Cockpit -->|"colab usage"| Colab
-    Cockpit -->|"Headless Billing Sync"| GCP
-    Cockpit -->|"Passive Alerts"| Apprise
-    Cockpit -.->|"AI-Projects INBOX / _APPROVAL_CENTER"| User
+    subgraph Control["Local Control Plane (127.0.0.1:7788)"]
+        DAEMON["fleet_hub/daemon.py\n(INBOX Watcher + Cache Warmer)"]
+        TELEM["fleet_hub/telemetry.py\n(Live Multi-Pool Probes)"]
+        ADV["fleet_hub/burn_advisor.py\n(Pro $19.99 ROI & Routing)"]
+        UI["fleet_hub/cockpit_ui.py\n(iOS 27 Liquid Glass + /assets/lg/*)"]
+        DB[("state/fleet.sqlite\n(Tasks, Snapshots, CSRF)")]
+    end
+
+    subgraph CloudBus["Cloud Offload & Guardrails"]
+        GDRIVE["Google Drive Shared Memory Bus\n(AI-Projects / .ai Symlink / Snapshot)"]
+        AISTUDIO["AI Studio Web\n(Daily Free 1M Context)"]
+        COLAB["Colab L4 GPU\n(200 CU + Mandatory Auto-Stop)"]
+        VERTEX["GCP / Vertex AI\n($10 Credits + 99% Budget Guard)"]
+    end
+
+    AGY --> TELEM
+    LENS --> TELEM
+    AD --> TELEM
+    CLI --> TELEM
+    TELEM --> DB
+    DB --> ADV
+    ADV --> UI
+    DAEMON <--> GDRIVE
+    GDRIVE <--> AISTUDIO
+    Control --> COLAB
+    Control --> VERTEX
 ```
 
-## Role of Native `Antigravity 2.0` vs `:7788` Spatial Observatory
+## Module Map
 
-Because **Antigravity 2.0** natively handles multi-agent coding (`/swarm` + `invoke_subagent`), terminal execution, Plan Mode, and model switching across Gemini 4 and Claude 5.5, **no third-party proxy IDE or extra bot server is needed**:
-1. **`Antigravity 2.0` (Primary Execution Surface)**: Multi-file engineering, Swarm workers, Plan Mode, and live model routing inside the native IDE & `agy` CLI.
-2. **`Fleet-Hub (:7788)` (Cross-Pool Telemetry & Governance Plane)**:
-   - Aggregates live balances across all 7 Google AI Ultra pools (`<15ms` cached per privacy mode, pre-warmed by `daemon.py`).
-   - Renders dual-cycle concentric gauges (5h + 7d weekly) and runs zero-token `compute_routing_verdict()` so you immediately see when `Claude 5.5 (5h)` is 100% idle while `Gemini Weekly` is low.
-   - Hosts operational tools: `ultra sync-gcp-credits` (Playwright grant table probe), `ultra wakeup`, `secrets.env` calibration, Privacy Mask screenshots, `Apprise` lock-screen alerts, and Yellow-Zone `--no-ff` merges to `main`.
+| Module | Primary Responsibility |
+|---|---|
+| `fleet_hub/config.py` | Hot-reloaded `secrets.env` (`chmod 600`), `PLAN_TIER=pro|ultra` presets, `AI-Projects` Google Drive auto-discovery |
+| `fleet_hub/telemetry.py` | Live probe orchestration for Antigravity, Colab CU, Flow credits, Drive storage, AI Studio countdown, and GCP billing credits |
+| `fleet_hub/gcp_credits_probe.py` | Headless Playwright probe for GCP Billing Credits with automatic non-USD (`JPY`, `EUR`, etc.) FX conversion to USD |
+| `fleet_hub/burn_advisor.py` | Routing verdict (`balanced` / `5h_harvest` / `conserve_weekly`), `$19.99` ROI calculation, and actionable pool recommendations |
+| `fleet_hub/cockpit.py` | Localhost HTTP server (`127.0.0.1:7788`), CSRF-protected `/api/*` endpoints, and `/assets/lg/*` static asset serving |
+| `fleet_hub/cockpit_ui.py` | Zero-scroll iOS 27 Liquid Glass UI with 3 segmented views (`Overview / Approvals / System & Projects`), `?privacy=1`, and `?lang=zh|en` |
+| `fleet_hub/static/lg/` | Zero-dependency native Liquid Glass runtime (`liquid-glass.js`, `segmented.js`, `press-motion.js`, `edge-light.js`, `native-backdrop.js`) |
+| `fleet_hub/colab_runner.py` | Fail-safe `pro colab-run` wrapper enforcing `colab stop` in `try/finally` and appending CU logs to `logs/colab_cu_ledger.csv` |
+| `fleet_hub/worktree.py` | Isolated Git worktree manager, `_REGISTRY.md` parser, Red-Zone `pre-push` hook guard, and approval merge workflow |
+| `fleet_hub/account_switch.py` | Clean `pro switch-account` helper clearing cached per-account telemetry snapshots and cookies without touching code |
+| `fleet_hub/notifier.py` | Passive push notifications via Apprise / Telegram webhooks |
+| `fleet_hub/updater.py` | GitHub release/branch update checker and safe `--ff-only` self-updater |
 
-## Deep Modules & Seams
+## Design Invariants
 
-| Module | Public Interface | Hidden Complexity |
-|---|---|---|
-| `fleet_hub/config.py` | `load_secrets()`, `detect_ai_hub()`, `wrap_cmd()`, `resolve_tool_bin()` | Dynamic workspace discovery, external SSD command wrapper detection, hot-reloaded `secrets.env`, privacy masking |
-| `fleet_hub/agy_quota_probe.py` | `probe_antigravity_quotas(db, privacy)` | Daemon PID liveness check across `~/.gemini/*/daemon/hub_*.json`, proxy-bypassing loopback Connect-RPC, splitting Gemini Weekly vs Claude 5h buckets, Agy-Lens ROI summary |
-| `fleet_hub/gflow_wire_probe.py` | CLI JSON output (`status`, `credits`, `email`) | `--password-store=basic` headless Chrome cookie extraction + cached pure-HTTPS `nzlxg` `batchexecute` RPC without opening browser windows |
-| `fleet_hub/burn_advisor.py` | `build_burn_recommendations()`, `compute_routing_verdict()` | Cross-pool urgency math (5h rolling idle vs scarce weekly quota, month-end daily burn targets) and deterministic model routing verdict |
-| `fleet_hub/bridges.py` | `collect_bridge_statuses(secrets)`, `probe_antigravity_native()`, `run_wakeup_trigger()` | Concurrent readiness probes (`antigravity`, `agy-lens`, `agent-desktop`, `apprise`), 5h wakeup, and GitHub Star check/action |
-| `fleet_hub/notifier.py` | `send_notification()`, `notify_awaiting_approval()` | Multi-channel push delivery via `apprise` (`tgram://`, `bark://`, `discord://`, `slack://`) |
-| `fleet_hub/worktree.py` | `create_isolated_worktree()`, `approve_task()`, `request_revision()` | Isolated Git worktrees, `.ai` symlink hygiene, Red-Zone `pre-push` hook guard, `--no-ff` merge with `[skip ci]` |
-
-## Why We Compose Native Tools & Open-Source Wheels
-
-1. **Native Execution (`Antigravity 2.0` > External Wrapper IDEs)**: Direct IDE, `agy` CLI, and `/swarm` execution connects straight to the local Language Server with zero third-party proxy risk.
-2. **Real-Time Quota Telemetry (`hub_*.json` + `Agy Lens` + `antigravity-usage`)**: `agy_quota_probe.py` queries the local Antigravity Language Server (`GetUserStatus` + `RetrieveUserQuotaSummary`) directly for official per-model `remainingFraction` & `resetTime`, paired with `Aoike123/agy-lens` for 7-day API-equivalent ROI accounting.
-3. **Computer Use Beyond the Terminal (`Agent Desktop`)**: `vercel-labs/agent-desktop` inspects macOS Accessibility (`AX`) trees as structured JSON (`@ref`), powering desktop automation and `gemini-web-research` Chrome Deep Research / AI Studio workflows.
-4. **Push Notifications (`Apprise`)**: Passive alerts (e.g., Yellow-Zone approval ready or month-end quota flush) route through `caronc/apprise` URLs with one env line.
+1. **Zero-Fake Telemetry**: Every metric comes from a live local RPC, CLI, or headless billing probe; unavailable optional pools collapse into the `System & Projects` activation list.
+2. **Strict Privacy & Open-Source Hygiene**: Personal credentials, paths, and cookies stay in `~/.config/google-pro-dashboard/` or local `.git/info/exclude`; guarded by `test_open_source_hygiene_no_personal_literals`.
+3. **Pro-Mode Brand Isolation**: In default `PLAN_TIER=pro` mode, zero legacy Ultra branding leaks into rendered HTML; guarded by `test_pro_mode_has_zero_ultra_branding_and_visual_meters`.

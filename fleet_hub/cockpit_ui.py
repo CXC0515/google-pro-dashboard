@@ -882,11 +882,12 @@ html:not(.lg-on) .wake-glass {
 .sync-btn:hover { background: var(--pill-bg-hover); }
 .sync-btn .ico { width: 15px; height: 15px; }
 
-.w-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.w-body-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.w-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-bottom: auto; }
+.w-body-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: auto; }
+.w-body-split .w-body { margin-bottom: 0; }
 .w-val { font-size: clamp(20px, 2vw, 26px); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.w-bar { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.w-bar { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: auto; }
 .w-bar-fill { height: 100%; border-radius: 999px; }
 .ring-svg { width: 44px; height: 44px; flex-shrink: 0; }
 
@@ -2320,6 +2321,22 @@ def render_cockpit_page(
             if m_cd:
                 w_val_txt = m_cd.group(0)
                 short_detail = "距每日重置" if not is_en else "Daily reset"
+        elif pool_id in ("gdrive_bus", "storage_drive"):
+            sizes = re.findall(r"\d+(?:\.\d+)?\s*[KMGT]B", p_primary)
+            if len(sizes) >= 2:
+                w_val_txt = sizes[0]
+                m_used = re.search(r"(?:已用\s*\d+%|used\s*\d+%|\d+%\s*used)", p_primary, re.IGNORECASE)
+                used_part = f" ({m_used.group(0)})" if m_used else ""
+                short_detail = f"共 {sizes[1]}{used_part}" if not is_en else f"of {sizes[1]}{used_part}"
+            elif len(sizes) == 1:
+                w_val_txt = sizes[0]
+        elif pool_id == "colab_cu":
+            short_detail = p_detail.split(" / ")[0].strip() or short_detail
+        elif pool_id == "flow_credits":
+            parts = [s.strip() for s in p_detail.split(" / ") if s.strip()]
+            non_email = [s for s in parts if "@" not in s]
+            if non_email:
+                short_detail = non_email[0]
         icon_cls, icon_svg = _widget_icon(pool_id)
         color = _bar_color(pool_id, float(pct)) if isinstance(pct, (int, float)) else "var(--info)"
 
