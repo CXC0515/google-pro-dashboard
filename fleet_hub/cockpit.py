@@ -12,6 +12,7 @@ from typing import Any
 LG_STATIC_DIR = Path(__file__).resolve().parent / "static" / "lg"
 _SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css)$")
 
+from .agy_quota_probe import dispatch_task_to_antigravity
 from .approval_md import render_approval_center
 from .bridges import GITHUB_REPO_URL, check_github_starred, run_wakeup_trigger, star_github_repo
 from .cockpit_ui import render_cockpit_page
@@ -131,6 +132,7 @@ class CockpitServer:
                 if parsed.path in (
                     "/api/approve",
                     "/api/revise",
+                    "/api/dispatch-task",
                     "/api/refresh-telemetry",
                     "/api/settings",
                     "/api/notify-test",
@@ -271,6 +273,7 @@ class CockpitServer:
                     "/api/settings",
                     "/api/approve",
                     "/api/revise",
+                    "/api/dispatch-task",
                     "/api/self-update",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
@@ -351,6 +354,33 @@ class CockpitServer:
                     return
 
                 task_id = str(form.get("task_id", "")).strip()
+                if parsed.path == "/api/dispatch-task":
+                    task = cockpit.db.get_task(task_id)
+                    if task is None:
+                        ok, msg = False, f"未找到任务: {task_id}"
+                        extra_meta: dict[str, Any] = {}
+                    elif str(task.get("status") or "") not in ("READY", "REVISION_REQUESTED", "FAILED"):
+                        ok, msg = False, f"当前状态 ({task.get('status')}) 不可重复派发"
+                        extra_meta = {}
+                    else:
+                        req_model = str(form.get("model") or "flash").strip().lower()
+                        ok, msg, extra_meta = dispatch_task_to_antigravity(task, cockpit.ai_hub, model=req_model)
+                        if ok:
+                            conv_id = str(extra_meta.get("conversation_id") or "")
+                            use_m = str(extra_meta.get("model") or req_model)
+                            cockpit.db.update_task_fields(
+                                task_id,
+                                status="RUNNING",
+                                cost_summary=f"dispatched:{use_m}:{conv_id[:8]}" if conv_id else f"dispatched:{use_m}",
+                            )
+                            cockpit.db.add_event(task_id, "DISPATCHED", f"model={use_m} conversation_id={conv_id}")
+                            render_approval_center(cockpit.db, cockpit.ai_hub, load_secrets())
+                    if is_json:
+                        self._send_json(200 if ok else 400, {"ok": ok, "message": msg, **extra_meta})
+                    else:
+                        self._redirect(_home_redirect_url("1" if ok else "0", msg))
+                    return
+
                 if parsed.path == "/api/approve":
                     ok, msg = approve_task(cockpit.db, cockpit.ai_hub, task_id)
                 elif parsed.path == "/api/revise":

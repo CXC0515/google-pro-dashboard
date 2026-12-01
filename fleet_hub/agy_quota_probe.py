@@ -17,6 +17,7 @@ from .db import FleetDB, now_iso
 NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 RPC_PATH = "/exa.language_server_pb.LanguageServerService/GetUserStatus"
 SUMMARY_RPC_PATH = "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
+CONVERSATION_CREATE_RPC_PATH = "/product.v1.ConversationService/CreateConversation"
 _LS_RPC_BODY = b'{"metadata":{"ideName":"antigravity","extensionName":"antigravity","locale":"en"}}'
 
 
@@ -471,6 +472,79 @@ def fetch_powertools_requests(timeout: float = 3.5) -> dict[str, Any] | None:
         return data
     except (subprocess.SubprocessError, OSError, json.JSONDecodeError, ValueError):
         return None
+
+
+def dispatch_task_to_antigravity(
+    task: dict[str, Any],
+    ai_hub: Path,
+    model: str = "flash",
+    timeout: float = 6.0,
+) -> tuple[bool, str, dict[str, Any]]:
+    """Create a native Antigravity conversation to execute a READY INBOX task."""
+    use_model = model if model in ("flash", "pro", "flash_lite") else "flash"
+    task_id = str(task.get("task_id") or "").strip()
+    project = str(task.get("project") or "default").strip()
+    title = str(task.get("title") or task_id).strip()
+    repo_path = str(task.get("project_repo_path") or "").strip()
+    raw_md = str(task.get("raw_markdown") or "").strip()
+    delivery_dir = ai_hub / project / "04_DELIVERY"
+
+    prompt_text = (
+        f"请执行来自 Google Drive INBOX 的任务（task_id: {task_id}）。\n"
+        f"- 项目名：{project}\n"
+        f"- 本地仓库路径：{repo_path or '无代码仓库'}\n"
+        f"- 云端交付目录：{delivery_dir}\n\n"
+        f"### 任务需求\n{raw_md}\n\n"
+        "### 执行与交付规范\n"
+        "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入云端交付目录 "
+        f"`{delivery_dir}`，不要污染代码仓库的 `main` 分支。\n"
+        "2. 若本任务需要修改代码仓库，请在隔离分支与 git worktree 中修改、运行单元测试，并在完成后调用 "
+        f"`fleet register-delivery --task-id {task_id}` 提交审批单（禁止直推 `main`）。"
+    )
+
+    body = json.dumps(
+        {
+            "title": f"[Fleet] {project}: {title}"[:96],
+            "model": use_model,
+            "tags": ["fleet-dispatch", project],
+            "prompt": [{"text": prompt_text}],
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    endpoints = discover_daemon_endpoints()
+    if not endpoints:
+        return False, "未检测到运行中的 Antigravity，请先打开 Antigravity 2.0", {}
+
+    last_err = ""
+    for base_url, csrf, _ver in endpoints:
+        req = urllib.request.Request(
+            f"{base_url}{CONVERSATION_CREATE_RPC_PATH}",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Connect-Protocol-Version": "1",
+                "x-antigravity-csrf-token": csrf,
+            },
+            method="POST",
+        )
+        try:
+            with NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            conv = data.get("conversation") if isinstance(data, dict) else None
+            conv_id = ""
+            if isinstance(conv, dict):
+                conv_id = str(conv.get("id") or conv.get("conversationId") or "").strip()
+            short_id = conv_id[:8] if conv_id else "live"
+            return (
+                True,
+                f"已派发到 Antigravity（{use_model}，会话 {short_id}），可在 Antigravity 侧边栏查看进度",
+                {"conversation_id": conv_id, "model": use_model},
+            )
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            last_err = str(exc)
+
+    return False, f"派发到 Antigravity 失败: {last_err or '连接超时'}", {}
 
 
 def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:

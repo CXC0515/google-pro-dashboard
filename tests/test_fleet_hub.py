@@ -1708,6 +1708,84 @@ class TestProDashboardV1(unittest.TestCase):
             self.assertIn("$310.02", joined_adv)
             self.assertNotIn("$49,045", joined_adv)
 
+    def test_dispatch_ready_task_to_antigravity_endpoint(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="fleet-dispatch-") as td:
+            root = Path(td)
+            db = FleetDB(root / "test.sqlite")
+            ai_hub = root / "AI-Projects"
+            ai_hub.mkdir()
+            db.upsert_task(
+                {
+                    "task_id": "demo-20261201-abcd1234",
+                    "project": "demo",
+                    "project_repo_path": str(root / "repo"),
+                    "title": "Demo task",
+                    "source_file": str(ai_hub / "demo" / "INBOX.md"),
+                    "content_sha256": "abc123",
+                    "raw_markdown": "## [2026-12-01] Demo task\nBuild a clean report.",
+                    "pool": "agy_core",
+                    "zone": "YELLOW",
+                    "status": "READY",
+                    "cost_summary": "rules",
+                    "triage_json": "{}",
+                }
+            )
+            html_zh = render_cockpit_page(
+                runtime=RuntimeSecrets(),
+                csrf_token="csrf-disp",
+                awaiting=[],
+                others=db.list_tasks(limit=10),
+                pools=[],
+                advisor=[],
+                bridges=[],
+                repos=[],
+                lang="zh",
+            )
+            self.assertIn("/api/dispatch-task", html_zh)
+            self.assertIn("一键执行", html_zh)
+            self.assertIn('value="flash"', html_zh)
+            self.assertIn('value="pro"', html_zh)
+
+            server = CockpitServer(db, ai_hub, port=0)
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                port = server.server.server_address[1]
+                csrf = db.get_or_create_csrf_token()
+                with mock.patch(
+                    "fleet_hub.cockpit.dispatch_task_to_antigravity",
+                    return_value=(True, "已派发到 Antigravity", {"conversation_id": "conv-12345678", "model": "pro"}),
+                ) as m_disp:
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/dispatch-task",
+                        data=json.dumps({"csrf": csrf, "task_id": "demo-20261201-abcd1234", "model": "pro"}).encode(),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        self.assertEqual(resp.status, 200)
+                        body = json.loads(resp.read().decode())
+                        self.assertTrue(body["ok"])
+                        self.assertEqual(body["conversation_id"], "conv-12345678")
+                    m_disp.assert_called_once()
+
+                updated = db.get_task("demo-20261201-abcd1234")
+                assert updated is not None
+                self.assertEqual(updated["status"], "RUNNING")
+
+                # Re-dispatching an already RUNNING task must be rejected with 400
+                req2 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/dispatch-task",
+                    data=json.dumps({"csrf": csrf, "task_id": "demo-20261201-abcd1234", "model": "flash"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req2, timeout=5)
+                self.assertEqual(ctx.exception.code, 400)
+            finally:
+                server.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

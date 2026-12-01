@@ -1041,14 +1041,34 @@ def render_cockpit_page(
             f"</article>"
         )
 
-    history_rows = "".join(
-        f"<tr><th><code>{html.escape(str(tk['task_id']))}</code></th>"
-        f"<td>{html.escape(str(tk['project']))}</td>"
-        f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
-        f"<td><span class='source-badge muted'>{html.escape(_no_mid_dot(str(tk['status'])))}</span></td>"
-        f"<td class='num'>{html.escape(str(tk['updated_at']))}</td></tr>"
-        for tk in others[:12]
-    )
+    history_row_list: list[str] = []
+    for tk in others[:12]:
+        st = str(tk.get("status") or "")
+        tid = str(tk.get("task_id") or "")
+        st_cls = "live" if st == "RUNNING" else ("stale" if st in ("READY", "REVISION_REQUESTED") else "muted")
+        if st in ("READY", "REVISION_REQUESTED", "FAILED"):
+            action_cell = (
+                f'<form method="POST" action="/api/dispatch-task" data-async="1" class="dispatch-row-form">'
+                f"{state_inputs}"
+                f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
+                f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
+                f'<option value="flash">Flash</option><option value="pro">Pro</option></select>'
+                f'<button type="submit" class="btn primary dispatch-row-btn">{html.escape("一键执行" if not is_en else "Run Now")}</button>'
+                f"</form>"
+            )
+        elif st == "RUNNING":
+            action_cell = f'<span class="source-badge live">{html.escape("执行中" if not is_en else "Running")}</span>'
+        else:
+            action_cell = '<span class="muted">-</span>'
+        history_row_list.append(
+            f"<tr><th><code>{html.escape(tid)}</code></th>"
+            f"<td>{html.escape(str(tk['project']))}</td>"
+            f"<td>{html.escape(_no_mid_dot(str(tk['title'])))}</td>"
+            f"<td><span class='source-badge {st_cls}'>{html.escape(_no_mid_dot(st))}</span></td>"
+            f"<td class='num'>{html.escape(str(tk['updated_at']))}</td>"
+            f"<td>{action_cell}</td></tr>"
+        )
+    history_rows = "".join(history_row_list)
 
     # View 3: System, Pending Pools, GCP Grants, Advisor & AI-Projects Matrix
     pending_body = (
@@ -1391,8 +1411,8 @@ def render_cockpit_page(
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(t['sec_history'])}">
           <table>
-            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th></tr></thead>
-            <tbody>{history_rows or f'<tr><td colspan="5">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
+            <thead><tr><th>{html.escape(t['th_id'])}</th><th>{html.escape(t['th_proj'])}</th><th>{html.escape(t['th_title'])}</th><th>{html.escape(t['th_status'])}</th><th>{html.escape(t['th_updated'])}</th><th>{html.escape('操作' if not is_en else 'Action')}</th></tr></thead>
+            <tbody>{history_rows or f'<tr><td colspan="6">{html.escape(t["no_rows"])}</td></tr>'}</tbody>
           </table>
         </div>
       </section>

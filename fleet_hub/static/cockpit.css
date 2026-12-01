@@ -995,6 +995,27 @@ dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backd
   text-overflow: ellipsis;
   max-width: 100%;
 }
+.dispatch-row-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.dispatch-model-sel {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--pill-bg);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.dispatch-row-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
 
 @media (max-width: 1100px) {
   .hero { grid-template-columns: 1fr; }
