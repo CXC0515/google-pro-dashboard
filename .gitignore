@@ -17,3 +17,6 @@ gflow_cookies.json
 *.egg-info/
 dist/
 build/
+
+# Compiled macOS Menu Bar app bundle
+macos_menubar/*.app/

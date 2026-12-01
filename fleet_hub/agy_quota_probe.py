@@ -423,7 +423,7 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
         return None
     try:
         proc = subprocess.run(
-            wrap_cmd([str(cli), "--json"]),
+            wrap_cmd([str(cli), "--json", "--days", "30"]),
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -431,14 +431,39 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
         if proc.returncode != 0 or "{" not in proc.stdout:
             return None
         data = json.loads(proc.stdout[proc.stdout.index("{") :])
-        totals = (data.get("history") or {}).get("totals") or {}
+        hist = data.get("history") or {}
+        totals = hist.get("totals") or {}
         today = totals.get("today") or {}
         d7 = totals.get("d7") or {}
+        d30 = totals.get("d30") or {}
+        d30_usd = float(d30.get("est_cost_usd") or d7.get("est_cost_usd") or 0.0)
+        raw_daily = hist.get("daily") or []
+        daily_out: list[dict[str, Any]] = []
+        if isinstance(raw_daily, list) and raw_daily:
+            total_tok = sum(int(x.get("tokens") or 0) for x in raw_daily if isinstance(x, dict))
+            for item in raw_daily[-14:]:
+                if not isinstance(item, dict):
+                    continue
+                tok = int(item.get("tokens") or 0)
+                day_usd = float(item.get("est_cost_usd")) if item.get("est_cost_usd") is not None else (
+                    round(d30_usd * (tok / total_tok), 2) if total_tok > 0 else 0.0
+                )
+                daily_out.append(
+                    {
+                        "date": str(item.get("date") or "")[-5:],
+                        "tokens": tok,
+                        "calls": int(item.get("calls") or 0),
+                        "est_usd": day_usd,
+                    }
+                )
         return {
             "today_usd": float(today.get("est_cost_usd") or 0.0),
             "today_calls": int(today.get("calls") or 0),
             "d7_usd": float(d7.get("est_cost_usd") or 0.0),
             "d7_calls": int(d7.get("calls") or 0),
+            "d30_usd": d30_usd,
+            "d30_calls": int(d30.get("calls") or 0),
+            "daily": daily_out,
         }
     except (subprocess.SubprocessError, OSError, ValueError, json.JSONDecodeError):
         return None

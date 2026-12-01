@@ -2,7 +2,7 @@
 
 > 一套面向 **Google AI Pro（$19.99/月）** 订阅者的本地算力监控与调度驾驶舱（基于 MIT 开源项目 [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) 改造，保留上游 MIT `LICENSE` 与 `PLAN_TIER=ultra` 向上兼容）。
 
-[English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [iOS 27 视觉设计方案](./docs/UI-REDESIGN-IOS27.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md)
+[English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [iOS 27 视觉设计方案](./docs/UI-REDESIGN-IOS27.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md) | [V2 演进路线图](./docs/ROADMAP-V2.md)
 
 ### 实机驾驶舱（iOS 27 Liquid Glass 深色模式，已开启 `?privacy=1` 脱敏）
 
@@ -26,8 +26,9 @@
 ## 2. 界面上每个区域分别是什么？
 
 ### 顶栏（悬浮液态玻璃控制岛）
-- **中间三段导航**：
+- **中间四段导航**：
   - `总览`：日常看盘首屏，3 秒扫完所有算力水位与回本进度；
+  - `回本与调度`：14 天累计回本趋势曲线（含 `$19.99` 回本参考线与每日消耗柱状图）+ 一键算力调度台（Colab L4 派单、切号清缓存、Vertex AI 应急恢复、唤醒 5h 池与同步 GCP 赠金）；
   - `任务审批`：展示后台 Agent 通过隔离 Git Worktree 提交上来的待合入工单与任务历史（未派发过后台工单时为空，属正常状态）；
   - `系统与项目`：展示未接入的可选算力池激活命令、GCP 生效赠金到期明细、算力调度参谋建议，以及 `AI-Projects` 项目矩阵。
 - **右上角工具组**：刷新遥测（快捷键 `R`）、校准设置（快捷键 `S`）、隐私脱敏（`?privacy=1`，遮罩金额与路径）、中英切换（`?lang=zh|en`）、明暗主题切换（默认跟随系统，手动切换后自动记忆在浏览器本地）。
@@ -90,6 +91,9 @@ pro service status
 
 # 未安装后台服务时，在终端前台直接运行
 pro daemon
+
+# 可选：一键编译并启动原生 macOS 顶部菜单栏常驻小组件（仅 ~94 KB，抬头即看双池水位）
+./macos_menubar/build.sh --launch
 ```
 
 ### 3.3 常用命令行速查

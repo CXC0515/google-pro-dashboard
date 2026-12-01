@@ -43,8 +43,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "page_title": "Google AI Pro Dashboard",
         "brand_short": "Pro Dashboard",
         "nav_overview": "总览",
+        "nav_roi": "回本与调度",
         "nav_approval": "任务审批",
         "nav_system": "系统与项目",
+        "sec_roi_chart": "近 14 天回本趋势曲线",
+        "sec_dispatch": "算力调度台",
+        "roi_empty": "尚未采集到 agy-lens 历史消耗记录",
         "runtime_fallback": "Antigravity 2.0 原生控制面",
         "live_tag": "实时",
         "roi_kicker": "7d 回本",
@@ -130,8 +134,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "page_title": "Google AI Pro Dashboard",
         "brand_short": "Pro Dashboard",
         "nav_overview": "Overview",
+        "nav_roi": "ROI & Dispatch",
         "nav_approval": "Approvals",
         "nav_system": "System & Projects",
+        "sec_roi_chart": "14-Day ROI & Spend Curve",
+        "sec_dispatch": "Compute Dispatch Deck",
+        "roi_empty": "No agy-lens daily usage history yet",
         "runtime_fallback": "Antigravity 2.0 Native Control Plane",
         "live_tag": "Live",
         "roi_kicker": "7d ROI",
@@ -345,1648 +353,107 @@ def _ring_meter_svg(pct: float | None, color: str) -> str:
     )
 
 
-_CSS_BLOCK = """
-:root {
-  --ink: #1d1d1f;
-  --muted: #6e6e73;
-  --card: rgba(255, 255, 255, .55);
-  --card-hover: rgba(255, 255, 255, .68);
-  --hi: rgba(255, 255, 255, .95);
-  --hi-weak: rgba(255, 255, 255, .35);
-  --track: rgba(60, 60, 67, .12);
-  --hairline: rgba(60, 60, 67, .11);
-  --pill-bg: rgba(120, 120, 128, .12);
-  --pill-bg-hover: rgba(120, 120, 128, .20);
-  --code-bg: rgba(120, 120, 128, .10);
-  --shadow-card: 0 20px 40px -24px rgba(16, 30, 60, .28), 0 2px 6px -2px rgba(16, 30, 60, .12);
-  --shadow-card-hover: 0 24px 46px -22px rgba(16, 30, 60, .34), 0 4px 10px -2px rgba(16, 30, 60, .14);
-  --shadow-float: 0 18px 36px -14px rgba(16, 30, 60, .30);
-  --ok: #34C759;
-  --warn: #FF9F0A;
-  --danger: #FF3B30;
-  --info: #0A84FF;
-  --accent: #0A84FF;
-  --purple: #AF52DE;
-  --lg-fg: var(--ink);
-  --lg-selection-tint: rgba(255, 255, 255, .64);
-  --dialog-bg: rgba(248, 250, 255, .88);
-  --input-bg: rgba(255, 255, 255, .68);
-  --wallpaper-base: #eef4fa;
-  --wallpaper-grad:
-    radial-gradient(62% 58% at 14% 12%, #dceaf7 0%, transparent 70%),
-    radial-gradient(56% 52% at 86% 14%, #f7f5f1 0%, transparent 68%),
-    radial-gradient(58% 60% at 78% 84%, #e5def7 0%, transparent 70%),
-    radial-gradient(54% 56% at 18% 82%, #d8f1ea 0%, transparent 68%),
-    linear-gradient(155deg, #eef4fa 0%, #f6f4f0 48%, #e8eff8 100%);
-}
-
-[data-theme="dark"] {
-  --ink: #f5f5f7;
-  --muted: #98989d;
-  --card: rgba(28, 32, 46, .46);
-  --card-hover: rgba(36, 41, 58, .58);
-  --hi: rgba(255, 255, 255, .28);
-  --hi-weak: rgba(255, 255, 255, .08);
-  --track: rgba(235, 235, 245, .12);
-  --hairline: rgba(235, 235, 245, .10);
-  --pill-bg: rgba(255, 255, 255, .09);
-  --pill-bg-hover: rgba(255, 255, 255, .16);
-  --code-bg: rgba(255, 255, 255, .08);
-  --shadow-card: 0 22px 46px -22px rgba(0, 0, 0, .68), 0 2px 8px -2px rgba(0, 0, 0, .42);
-  --shadow-card-hover: 0 28px 54px -20px rgba(0, 0, 0, .78), 0 6px 14px -2px rgba(0, 0, 0, .50);
-  --shadow-float: 0 20px 44px -12px rgba(0, 0, 0, .72);
-  --ok: #30D158;
-  --warn: #FF9F0A;
-  --danger: #FF453A;
-  --info: #409CFF;
-  --accent: #409CFF;
-  --purple: #BF5AF2;
-  --lg-fg: var(--ink);
-  --lg-selection-tint: rgba(255, 255, 255, .16);
-  --dialog-bg: rgba(26, 30, 44, .86);
-  --input-bg: rgba(255, 255, 255, .07);
-  --wallpaper-base: #0a1020;
-  --wallpaper-grad:
-    radial-gradient(58% 54% at 15% 15%, #0f3a46 0%, transparent 70%),
-    radial-gradient(60% 56% at 84% 18%, #1b1f4a 0%, transparent 70%),
-    radial-gradient(52% 52% at 72% 82%, rgba(120, 32, 92, .34) 0%, transparent 68%),
-    radial-gradient(54% 58% at 22% 84%, #0d2b3e 0%, transparent 70%),
-    linear-gradient(155deg, #0a1020 0%, #0c1428 52%, #111834 100%);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #f5f5f7;
-    --muted: #98989d;
-    --card: rgba(28, 32, 46, .46);
-    --card-hover: rgba(36, 41, 58, .58);
-    --hi: rgba(255, 255, 255, .28);
-    --hi-weak: rgba(255, 255, 255, .08);
-    --track: rgba(235, 235, 245, .12);
-    --hairline: rgba(235, 235, 245, .10);
-    --pill-bg: rgba(255, 255, 255, .09);
-    --pill-bg-hover: rgba(255, 255, 255, .16);
-    --code-bg: rgba(255, 255, 255, .08);
-    --shadow-card: 0 22px 46px -22px rgba(0, 0, 0, .68), 0 2px 8px -2px rgba(0, 0, 0, .42);
-    --shadow-card-hover: 0 28px 54px -20px rgba(0, 0, 0, .78), 0 6px 14px -2px rgba(0, 0, 0, .50);
-    --shadow-float: 0 20px 44px -12px rgba(0, 0, 0, .72);
-    --ok: #30D158;
-    --warn: #FF9F0A;
-    --danger: #FF453A;
-    --info: #409CFF;
-    --accent: #409CFF;
-    --purple: #BF5AF2;
-    --lg-fg: var(--ink);
-    --lg-selection-tint: rgba(255, 255, 255, .16);
-    --dialog-bg: rgba(26, 30, 44, .86);
-    --input-bg: rgba(255, 255, 255, .07);
-    --wallpaper-base: #0a1020;
-    --wallpaper-grad:
-      radial-gradient(58% 54% at 15% 15%, #0f3a46 0%, transparent 70%),
-      radial-gradient(60% 56% at 84% 18%, #1b1f4a 0%, transparent 70%),
-      radial-gradient(52% 52% at 72% 82%, rgba(120, 32, 92, .34) 0%, transparent 68%),
-      radial-gradient(54% 58% at 22% 84%, #0d2b3e 0%, transparent 70%),
-      linear-gradient(155deg, #0a1020 0%, #0c1428 52%, #111834 100%);
-  }
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-
-html {
-  margin: 0;
-  padding: 0;
-  min-height: 100%;
-  background: var(--wallpaper-base);
-}
-
-body {
-  margin: 0;
-  padding: 12px 0 0;
-  min-height: 100vh;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink);
-  background: transparent;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--wallpaper-grad);
-  pointer-events: none;
-}
-
-.num { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-button, input, a { font: inherit; color: inherit; }
-button { cursor: pointer; }
-.ico { width: 18px; height: 18px; flex-shrink: 0; }
-
-:focus-visible,
-.lg-surface:focus-visible,
-.lg-content button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.lg-surface,
-.lg-surface[data-lg-theme="dark"] {
-  --lg-fg: var(--ink);
-  color: var(--ink);
-}
-
-#wakeGlass,
-#wakeGlass[data-lg-profile],
-#wakeGlass[data-lg-theme="dark"] {
-  --lg-fg: #ffffff;
-  --lg-tint: rgba(10, 132, 255, .64);
-  color: #ffffff;
-}
-
-/* Topbar */
-.topbar {
-  position: sticky;
-  top: 12px;
-  z-index: 40;
-  width: min(1240px, calc(100% - 32px));
-  height: 60px;
-  margin: 0 auto;
-  padding: 8px;
-  border-radius: 30px;
-}
-
-html:not(.lg-on) .topbar {
-  background: var(--card);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  backdrop-filter: blur(28px) saturate(190%);
-  box-shadow: var(--shadow-card);
-  border: 1px solid var(--hi-weak);
-}
-
-.topbar-inner {
-  height: 44px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 0 6px;
-}
-
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, #34C759 0%, #0A84FF 100%);
-  box-shadow: 0 0 10px rgba(10, 132, 255, .45);
-}
-.brand-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.015em; white-space: nowrap; }
-
-.nav-seg { width: min(376px, 100%); height: 44px; justify-self: center; }
-.nav-seg.lg-segmented [data-value] {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  border: 0;
-  background: transparent;
-  border-radius: 999px;
-  color: var(--ink);
-}
-
-.nav-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.lg-press-wrap { display: inline-flex; align-items: center; justify-content: center; }
-
-.icon-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  border: 0;
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: background-color 160ms ease;
-}
-.icon-btn:hover { background: var(--pill-bg); }
-.icon-btn[data-active="1"] { background: var(--pill-bg); color: var(--accent); }
-
-@keyframes spinOnce {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-svg.spinning { animation: spinOnce 650ms cubic-bezier(.25, .8, .25, 1) infinite; }
-
-.lang-seg { width: 86px; height: 40px; }
-.lang-seg.lg-segmented [data-value] {
-  min-height: 32px;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 600;
-  border: 0;
-  background: transparent;
-  border-radius: 999px;
-  color: var(--ink);
-}
-
-html:not(.lg-on) .lg-segmented {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--pill-bg);
-  border: 1px solid var(--hi-weak);
-}
-html:not(.lg-on) .lg-segmented [data-value] { flex: 1; border: 0; background: transparent; border-radius: 999px; color: var(--ink); }
-html:not(.lg-on) .lg-segmented [data-value][aria-pressed="true"] { background: var(--lg-selection-tint); font-weight: 600; }
-
-.ico-sun { display: none; }
-.ico-moon { display: block; }
-[data-theme="dark"] .ico-sun { display: block; }
-[data-theme="dark"] .ico-moon { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .ico-sun { display: block; }
-  :root:not([data-theme="light"]) .ico-moon { display: none; }
-}
-
-/* Main & Views */
-.wrap { width: min(1240px, calc(100% - 32px)); margin: 16px auto 18px; }
-.banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  margin-bottom: 14px;
-  border-radius: 16px;
-  background: var(--card);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: var(--shadow-card);
-  font-size: 13px;
-}
-.banner.ok { color: var(--ok); }
-.banner.err { color: var(--danger); }
-
-.view { display: none; }
-.view.is-active { display: block; animation: viewEnter 220ms cubic-bezier(.2, .8, .2, 1); }
-@keyframes viewEnter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Cards */
-.card {
-  position: relative;
-  border-radius: 26px;
-  padding: 20px;
-  background: var(--card);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
-  backdrop-filter: blur(32px) saturate(200%);
-  box-shadow: var(--shadow-card);
-  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), box-shadow 200ms ease, background-color 200ms ease;
-}
-.card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, var(--hi) 0%, transparent 40%, transparent 65%, var(--hi-weak) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-}
-.card.widget:hover, .card.ticket:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card-hover);
-  background: var(--card-hover);
-}
-
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.card-kicker { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.card-title { margin: 0; font-size: 15px; font-weight: 600; }
-
-.status-pill, .source-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--pill-bg);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.source-badge.live { color: var(--ok); }
-.source-badge.warn, .source-badge.stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
-.source-badge.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-.source-badge.muted, .source-badge.local { color: var(--muted); }
-
-.dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
-.dot.ok { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 65%, transparent); }
-.dot.info { background: var(--info); }
-.dot.warn { background: var(--warn); }
-.dot.danger { background: var(--danger); }
-.dot.off { background: transparent; border: 1.5px solid var(--muted); }
-
-/* Hero Bento */
-.hero { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: stretch; }
-.gauges-card { display: flex; flex-direction: column; justify-content: space-between; }
-.gauges-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.gauge-unit { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.gauge-svg { width: 140px; height: 140px; overflow: visible; }
-.gauge-arc { stroke-dashoffset: var(--off); animation: arcReveal 900ms cubic-bezier(.2, .8, .2, 1) backwards; }
-@keyframes arcReveal {
-  from { stroke-dashoffset: var(--circ); }
-  to { stroke-dashoffset: var(--off); }
-}
-[data-theme="dark"] .gauge-arc { filter: drop-shadow(0 0 8px var(--glow, rgba(10, 132, 255, .35))); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .gauge-arc { filter: drop-shadow(0 0 8px var(--glow, rgba(10, 132, 255, .35))); }
-}
-
-.gauge-meta { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; max-width: 220px; }
-.gauge-model { font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-align: center; }
-.quota-windows { display: flex; flex-direction: column; gap: 4px; width: 100%; }
-.quota-win {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--pill-bg);
-  font-size: 12px;
-}
-.quota-win-lbl { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quota-win-val { font-weight: 600; flex-shrink: 0; }
-
-/* Verdict + ROI Card */
-.verdict-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-.verdict-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.verdict-headline { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.24; letter-spacing: -.02em; }
-.verdict-reason { margin: 0; font-size: 13px; color: var(--muted); }
-.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.model-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--pill-bg);
-  font-size: 12px;
-  transition: background-color 150ms ease;
-}
-.model-chip:hover { background: var(--pill-bg-hover); }
-.model-chip .chip-lbl { color: var(--muted); }
-.model-chip code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 500; }
-.model-chip .ico { width: 14px; height: 14px; color: var(--muted); }
-
-.roi-block { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
-.roi-numbers { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.roi-main { font-size: 30px; font-weight: 600; line-height: 1.05; letter-spacing: -.025em; }
-.roi-cost { font-size: 15px; color: var(--muted); margin-left: 4px; }
-.roi-mult { font-size: 22px; font-weight: 600; color: var(--ok); }
-.energy-track { position: relative; height: 10px; border-radius: 999px; background: var(--track); overflow: visible; }
-.energy-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34C759 0%, #5CE6B0 100%); box-shadow: 0 0 10px rgba(52, 199, 89, .32); }
-.energy-tick { position: absolute; left: 33.33%; top: -3px; bottom: -3px; width: 2px; border-radius: 2px; background: var(--ink); opacity: .35; }
-.energy-tick-lbl { position: absolute; left: 33.33%; top: 13px; transform: translateX(-50%); font-size: 12px; color: var(--muted); line-height: 1; }
-
-.verdict-actions { display: flex; justify-content: flex-end; }
-.wake-glass { display: inline-flex; height: 40px; border-radius: 20px; }
-html:not(.lg-on) .wake-glass {
-  background: rgba(10, 132, 255, .86);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
-}
-
-.btn, .btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--pill-bg);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink);
-  text-decoration: none;
-  transition: background-color 150ms ease;
-  white-space: nowrap;
-}
-.btn:hover, .btn-ghost:hover { background: var(--pill-bg-hover); }
-.btn.primary, .btn-primary.solid {
-  background: var(--accent);
-  color: #ffffff;
-  font-weight: 600;
-}
-.btn.primary:hover, .btn-primary.solid:hover { filter: brightness(1.06); }
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* Widgets Strip */
-.widgets {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
-  gap: 16px;
-}
-.widget {
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 154px;
-}
-.w-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.w-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.w-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.w-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.w-icon.colab { background: rgba(48, 209, 88, .16); color: var(--ok); }
-.w-icon.gcp { background: rgba(10, 132, 255, .16); color: var(--info); }
-.w-icon.drive { background: rgba(90, 200, 250, .18); color: #32ADE6; }
-.w-icon.studio { background: rgba(191, 90, 242, .16); color: var(--purple); }
-.w-icon.flow { background: rgba(255, 159, 10, .16); color: var(--warn); }
-
-.w-name { font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sync-btn {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--pill-bg);
-  color: var(--ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 150ms ease;
-}
-.sync-btn:hover { background: var(--pill-bg-hover); }
-.sync-btn .ico { width: 15px; height: 15px; }
-
-.w-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-bottom: auto; }
-.w-body-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: auto; }
-.w-body-split .w-body { margin-bottom: 0; }
-.w-val { font-size: clamp(20px, 2vw, 26px); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.w-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.w-bar { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: auto; }
-.w-bar-fill { height: 100%; border-radius: 999px; }
-.ring-svg { width: 44px; height: 44px; flex-shrink: 0; }
-
-/* Status Dock */
-.dock { margin-top: 16px; height: 52px; border-radius: 26px; padding: 0 16px; }
-html:not(.lg-on) .dock {
-  background: var(--card);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: var(--shadow-card);
-  border: 1px solid var(--hi-weak);
-}
-.dock-inner { height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.dock-pills { display: flex; align-items: center; gap: 18px; overflow-x: auto; scrollbar-width: none; }
-.dock-pills::-webkit-scrollbar { display: none; }
-.dock-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.dock-ver { color: var(--muted); }
-.dock-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-.app-ver { font-size: 12px; color: var(--muted); }
-.inline-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--accent);
-  text-decoration: none;
-}
-.inline-link .ico { width: 14px; height: 14px; }
-
-/* View 2 & View 3 */
-.stack { display: flex; flex-direction: column; gap: 16px; }
-.tickets-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.ticket { display: flex; flex-direction: column; gap: 12px; }
-.ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.ticket-id { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; color: var(--muted); }
-.ticket-title { margin: 0; font-size: 15px; font-weight: 600; }
-.ticket-meta { margin: 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
-.ticket-meta code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
-
-details.diff-box { border-radius: 14px; background: var(--code-bg); padding: 10px 12px; }
-details.diff-box summary { cursor: pointer; font-size: 12px; font-weight: 500; color: var(--muted); user-select: none; }
-details.diff-box pre {
-  margin: 10px 0 0;
-  max-height: 220px;
-  overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; }
-.revise-form { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-.revise-form input {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 12px;
-  border: 1px solid var(--hairline);
-  background: var(--input-bg);
-  font-size: 12px;
-  width: 160px;
-}
-
-.empty-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 44px 20px; text-align: center; }
-.empty-icon { width: 48px; height: 48px; border-radius: 999px; background: rgba(52, 199, 89, .14); color: var(--ok); display: inline-flex; align-items: center; justify-content: center; }
-.empty-icon .ico { width: 24px; height: 24px; }
-
-.table-wrap { overflow-x: auto; max-height: 360px; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-thead th {
-  position: sticky;
-  top: 0;
-  padding: 10px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  border-bottom: 1px solid var(--hairline);
-  background: transparent;
-  white-space: nowrap;
-}
-tbody th, tbody td { padding: 11px 12px; border-bottom: 1px solid var(--hairline); vertical-align: middle; font-weight: 400; }
-tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
-tbody code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
-
-.sys-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.sys-left { display: flex; flex-direction: column; gap: 16px; }
-.pending-list, .advice-list { display: flex; flex-direction: column; gap: 10px; }
-.pending-row, .advice-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 14px;
-  border-radius: 14px;
-  background: var(--pill-bg);
-  flex-wrap: wrap;
-}
-.pending-left, .advice-text { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; flex: 1; }
-.pending-left code, .adv-cmds code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: var(--code-bg);
-}
-.adv-cmds { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-/* Settings Dialog */
-dialog#settingsModal {
-  border: 0;
-  padding: 22px;
-  width: min(600px, calc(100% - 32px));
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  border-radius: 26px;
-  background: var(--dialog-bg);
-  -webkit-backdrop-filter: blur(36px) saturate(200%);
-  backdrop-filter: blur(36px) saturate(200%);
-  color: var(--ink);
-  box-shadow: var(--shadow-float);
-}
-dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.dlg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.dlg-desc { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-.presets { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-size: 12px; color: var(--muted); }
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.field { display: flex; flex-direction: column; gap: 5px; }
-.field.full { grid-column: 1 / -1; }
-.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
-.field input { height: 36px; padding: 0 11px; border-radius: 12px; border: 1px solid var(--hairline); background: var(--input-bg); font-size: 13px; }
-.notify-row { display: flex; align-items: center; gap: 8px; }
-.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-
-/* Floating Star & Update Prompts + Toast */
-.star-prompt, .update-prompt {
-  position: fixed;
-  top:62px;
-  right: 20px;
-  z-index: 70;
-  width: min(360px, calc(100vw - 32px));
-  padding: 16px 18px;
-  border-radius: 22px;
-  background: var(--dialog-bg);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
-  backdrop-filter: blur(32px) saturate(200%);
-  box-shadow: var(--shadow-float);
-  border: 1px solid var(--hi-weak);
-  opacity: 0;
-  transform: translateY(-8px) scale(.98);
-  pointer-events: none;
-  transition: opacity 200ms ease, transform 200ms ease;
-}
-.star-prompt.show, .update-prompt.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
-.star-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.star-title-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.star-badge-icon, .update-badge-icon { color: var(--warn); display: inline-flex; }
-.update-badge-icon { color: var(--accent); }
-.update-ver-pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--muted); }
-.star-close { border: 0; background: transparent; padding: 4px; border-radius: 999px; color: var(--muted); display: inline-flex; }
-.star-desc { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.45; }
-.star-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.star-cta, .update-cta { background: var(--accent); color: #ffffff; font-weight: 600; }
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translate(-50%, 16px);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 80;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: var(--dialog-bg);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: var(--shadow-float);
-  border: 1px solid var(--hi-weak);
-  font-size: 13px;
-  font-weight: 500;
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
-.toast.err { color: var(--danger); }
-
-@media (max-width: 1100px) {
-  .hero { grid-template-columns: 1fr; }
-  .widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tickets-grid { grid-template-columns: 1fr; }
-  .sys-grid { grid-template-columns: 1fr; }
-}
-@media (max-width: 680px) {
-  .topbar { height: auto; border-radius: 24px; }
-  .topbar-inner { height: auto; grid-template-columns: auto 1fr; gap: 8px; padding: 4px; }
-  .brand-title { display: none; }
-  .nav-seg { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  .toolbar { grid-column: 2; grid-row: 1; }
-  .widgets, .gauges-grid, .form-grid { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .001ms !important;
-  }
-}
-"""
-
-_JS_TEMPLATE = """
-const LOCAL_PAID_USD = __LOCAL_PAID_USD__;
-const COPIED_LABEL = __COPIED_LABEL__;
-const COPY_LABEL = __COPY_LABEL__;
-const COPY_ERR_LABEL = __COPY_ERR_LABEL__;
-const CSRF_TOKEN = __CSRF_TOKEN__;
-const GITHUB_REPO_URL = __GITHUB_REPO_URL__;
-const APP_VERSION = __APP_VERSION__;
-const STAR_I18N = __STAR_I18N__;
-const UPDATE_I18N = __UPDATE_I18N__;
-const PAGE_LANG = __PAGE_LANG__;
-
-const VALID_VIEWS = ['overview', 'approval', 'system'];
-function getActiveViewFromHash() {
-  const h = (window.location.hash || '').replace('#', '');
-  return VALID_VIEWS.includes(h) ? h : 'overview';
-}
-window.switchView = function (view) {
-  const target = VALID_VIEWS.includes(view) ? view : 'overview';
-  VALID_VIEWS.forEach((v) => {
-    const panel = document.getElementById('view-' + v);
-    const tab = document.getElementById('tab-' + v);
-    const active = v === target;
-    if (panel) panel.classList.toggle('is-active', active);
-    if (tab) {
-      tab.setAttribute('aria-selected', String(active));
-      tab.setAttribute('aria-pressed', String(active));
-    }
-  });
-  const targetHash = '#' + target;
-  if (window.location.hash !== targetHash) {
-    history.replaceState(null, '', window.location.pathname + window.location.search + targetHash);
-  }
-};
-window.switchView(getActiveViewFromHash());
-window.addEventListener('hashchange', () => window.switchView(getActiveViewFromHash()));
-
-document.getElementById('navSeg')?.addEventListener('click', (ev) => {
-  if (window.__lgOn) return;
-  const btn = ev.target.closest('[data-value]');
-  if (btn) window.switchView(btn.dataset.value);
-});
-document.getElementById('lgLangSeg')?.addEventListener('click', (ev) => {
-  if (window.__lgOn) return;
-  const btn = ev.target.closest('[data-value]');
-  const root = document.getElementById('lgLangSeg');
-  if (btn && root) {
-    const priv = root.dataset.privacy || '0';
-    window.location.href = '/?privacy=' + encodeURIComponent(priv) + '&lang=' + encodeURIComponent(btn.dataset.value) + window.location.hash;
-  }
-});
-
-function _sysScheme() {
-  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-function _applyScheme(override) {
-  const meta = document.querySelector('meta[name="color-scheme"]');
-  if (override === 'light' || override === 'dark') {
-    if (meta) meta.content = override;
-    document.documentElement.setAttribute('data-theme', override);
-  } else {
-    if (meta) meta.content = 'light dark';
-    document.documentElement.removeAttribute('data-theme');
-  }
-}
-function toggleTheme() {
-  let stored = null;
-  try { stored = localStorage.getItem('color-scheme') || localStorage.getItem('fleet_theme'); } catch (e) {}
-  const current = (stored === 'light' || stored === 'dark') ? stored : _sysScheme();
-  const target = current === 'dark' ? 'light' : 'dark';
-  try {
-    localStorage.setItem('color-scheme', target);
-    localStorage.removeItem('fleet_theme');
-  } catch (e) {}
-  _applyScheme(target);
-  window.dispatchEvent(new CustomEvent('fleet-theme-change', { detail: { theme: target } }));
-}
-window.addEventListener('storage', (ev) => {
-  if (ev.key === 'color-scheme') _applyScheme(ev.newValue);
-});
-
-function openSettingsModal() {
-  const d = document.getElementById('settingsModal');
-  if (d && !d.open && typeof d.showModal === 'function') d.showModal();
-}
-(function wireDialogLightDismiss() {
-  const dlg = document.getElementById('settingsModal');
-  if (!dlg) return;
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    dlg.addEventListener('click', (event) => {
-      if (event.target !== dlg) return;
-      const rect = dlg.getBoundingClientRect();
-      const inside = (
-        rect.top <= event.clientY &&
-        event.clientY <= rect.top + rect.height &&
-        rect.left <= event.clientX &&
-        event.clientX <= rect.left + rect.width
-      );
-      if (!inside) dlg.close();
-    });
-  }
-})();
-
-function setBudgetPreset(val) {
-  document.getElementById('inp_budget').value = String(val);
-  syncExternalFromRemaining();
-}
-function syncExternalFromRemaining() {
-  const b = parseFloat(document.getElementById('inp_budget').value || '0');
-  const remRaw = document.getElementById('inp_rem_quick').value;
-  if (remRaw === '' || isNaN(b) || b <= 0) return;
-  const rem = parseFloat(remRaw);
-  if (isNaN(rem)) return;
-  const ext = Math.max(0, b - rem - LOCAL_PAID_USD);
-  document.getElementById('inp_ext').value = ext.toFixed(2);
-}
-
-let _toastTimer = null;
-function showToast(text, ok) {
-  const el = document.getElementById('toast');
-  if (!el) return;
-  el.textContent = text;
-  el.className = 'toast show ' + (ok ? 'ok' : 'err');
-  if (_toastTimer) clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => { el.classList.remove('show'); }, 4500);
-}
-(function restoreFlashToast() {
-  try {
-    const raw = sessionStorage.getItem('fleet_flash');
-    if (raw) {
-      sessionStorage.removeItem('fleet_flash');
-      const f = JSON.parse(raw);
-      if (f && f.text) showToast(f.text, !!f.ok);
-    }
-  } catch (e) {}
-})();
-
-function _writeClipboard(text, onOk) {
-  const onFallback = () => {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      if (ok) onOk(); else showToast(COPY_ERR_LABEL, false);
-    } catch (e) {
-      showToast(COPY_ERR_LABEL, false);
-    }
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(onOk).catch(onFallback);
-  } else {
-    onFallback();
-  }
-}
-function copyText(btn, text) {
-  recordStarEngagement();
-  _writeClipboard(text, () => {
-    const orig = btn.innerHTML;
-    btn.textContent = COPIED_LABEL;
-    setTimeout(() => { btn.innerHTML = orig; }, 1500);
-  });
-}
-function copyModelId(text) {
-  if (!text) return;
-  recordStarEngagement();
-  _writeClipboard(text, () => showToast(COPIED_LABEL + ': ' + text, true));
-}
-
-async function sendTestAlert(btn, endpoint) {
-  recordStarEngagement();
-  const orig = btn.innerHTML;
-  btn.disabled = true;
-  try {
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf: CSRF_TOKEN }),
-    });
-    const data = await resp.json().catch(() => ({ ok: resp.ok, message: resp.statusText }));
-    showToast(data.message || (data.ok ? 'OK' : 'Error'), !!data.ok);
-  } catch (err) {
-    showToast(String(err), false);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = orig;
-  }
-}
-
-document.querySelectorAll('form[data-async="1"]').forEach((form) => {
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    recordStarEngagement();
-    const btn = form.querySelector('button[type="submit"]');
-    const origHtml = btn ? btn.innerHTML : '';
-    if (btn) {
-      btn.disabled = true;
-      const ico = btn.querySelector('svg');
-      if (ico) ico.classList.add('spinning');
-    }
-    try {
-      const payload = {};
-      new FormData(form).forEach((v, k) => { payload[k] = v; });
-      const resp = await fetch(form.action, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await resp.json().catch(() => ({ ok: resp.ok, message: resp.statusText }));
-      const msgText = data.message || (data.ok ? 'Done' : 'Error');
-      showToast(msgText, !!data.ok);
-      if (data.ok) {
-        try { sessionStorage.setItem('fleet_flash', JSON.stringify({ text: msgText, ok: true })); } catch (e) {}
-        setTimeout(() => { window.location.reload(); }, 350);
-      } else if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
-      }
-    } catch (err) {
-      showToast(String(err), false);
-      if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
-    }
-  });
-});
-
-document.addEventListener('keydown', (ev) => {
-  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-  const tgt = ev.target;
-  if (tgt && (['INPUT', 'TEXTAREA', 'SELECT'].includes(tgt.tagName) || tgt.isContentEditable)) return;
-  const dlg = document.getElementById('settingsModal');
-  if (dlg && dlg.open) return;
-  if (ev.key === 'r' || ev.key === 'R') {
-    const btn = document.getElementById('btnRefresh');
-    if (btn) btn.click();
-  } else if (ev.key === 's' || ev.key === 'S') {
-    openSettingsModal();
-  }
-});
-
-const STAR_DISMISSED_KEY = 'pro:star-v2:dismissed';
-const STAR_DONE_KEY = 'pro:star-v2:starred';
-const STAR_ACTIONS_KEY = 'pro:star-v2:actions';
-const STAR_SESSIONS_KEY = 'pro:star-v2:sessions';
-const STAR_LAST_SESSION_KEY = 'pro:star-v2:last_session_ts';
-let _starAutoHideTimer = null;
-let _confettiState = null;
-
-function _starStorageGet(key) {
-  try { return localStorage.getItem(key) === '1'; } catch (e) { return false; }
-}
-function _starStorageSet(key, val) {
-  try {
-    if (val) localStorage.setItem(key, '1');
-    else localStorage.removeItem(key);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-function _starGetInt(key) {
-  try {
-    const n = parseInt(localStorage.getItem(key) || '0', 10);
-    return Number.isFinite(n) ? n : 0;
-  } catch (e) {
-    return 0;
-  }
-}
-function _starSetInt(key, val) {
-  try { localStorage.setItem(key, String(val)); return true; } catch (e) { return false; }
-}
-function recordStarEngagement() {
-  _starSetInt(STAR_ACTIONS_KEY, _starGetInt(STAR_ACTIONS_KEY) + 1);
-}
-function _canPersistStar() {
-  try {
-    const probe = '__pro_star_probe__';
-    localStorage.setItem(probe, '1');
-    localStorage.removeItem(probe);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-const _settingsForm = document.querySelector('#settingsModal form');
-if (_settingsForm) {
-  _settingsForm.addEventListener('submit', () => recordStarEngagement());
-}
-
-function _ensureConfettiCanvas() {
-  const w = window.innerWidth || 1280;
-  const h = window.innerHeight || 720;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if (_confettiState && document.body.contains(_confettiState.canvas)) {
-    return _confettiState;
-  }
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
-  canvas.width = Math.floor(w * dpr);
-  canvas.height = Math.floor(h * dpr);
-  document.body.appendChild(canvas);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) { canvas.remove(); return null; }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const state = { canvas, ctx, w, h, particles: [], rafId: 0, lastTs: 0, onResize: null };
-  state.onResize = () => {
-    const nw = window.innerWidth || 1280;
-    const nh = window.innerHeight || 720;
-    const ndpr = Math.min(window.devicePixelRatio || 1, 2);
-    state.w = nw;
-    state.h = nh;
-    canvas.width = Math.floor(nw * ndpr);
-    canvas.height = Math.floor(nh * ndpr);
-    ctx.setTransform(ndpr, 0, 0, ndpr, 0, 0);
-  };
-  window.addEventListener('resize', state.onResize, { passive: true });
-  _confettiState = state;
-  return state;
-}
-
-function _spawnConfettiBurst(opts) {
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const state = _ensureConfettiCanvas();
-  if (!state) return;
-
-  const count = opts.particleCount || 80;
-  const angleDeg = opts.angle !== undefined ? opts.angle : 90;
-  const spreadDeg = opts.spread !== undefined ? opts.spread : 360;
-  const startVel = opts.startVelocity || 45;
-  const decay = opts.decay || 0.91;
-  const gravity = (opts.gravity !== undefined ? opts.gravity : 1.0) * 3.0;
-  const drift = opts.drift || 0;
-  const ticks = opts.ticks || 200;
-  const baseScalar = opts.scalar || 1.15;
-  const shapes = opts.shapes || ['square', 'circle', 'star', 'streamer'];
-  const palette = opts.colors || ['#f59e0b', '#fbbf24', '#10b981', '#34d399', '#3b82f6', '#60a5fa', '#ec4899', '#a855f7', '#f97316', '#ffffff'];
-
-  const ox = opts.ox !== undefined ? opts.ox : state.w * (opts.x !== undefined ? opts.x : 0.5);
-  const oy = opts.oy !== undefined ? opts.oy : state.h * (opts.y !== undefined ? opts.y : 0.5);
-  const radAngle = angleDeg * (Math.PI / 180);
-  const radSpread = spreadDeg * (Math.PI / 180);
-
-  for (let i = 0; i < count; i++) {
-    const scalar = baseScalar * (0.85 + Math.random() * 0.65);
-    state.particles.push({
-      x: ox,
-      y: oy,
-      wobble: Math.random() * 10,
-      wobbleSpeed: Math.min(0.12, Math.random() * 0.1 + 0.05),
-      velocity: startVel * 0.5 + Math.random() * startVel,
-      angle2D: -radAngle + (0.5 * radSpread - Math.random() * radSpread),
-      tiltAngle: (Math.random() * 0.5 + 0.25) * Math.PI,
-      tiltSpeed: 0.08 + Math.random() * 0.06,
-      color: palette[i % palette.length],
-      shape: shapes[Math.floor(Math.random() * shapes.length)],
-      tick: 0,
-      totalTicks: ticks,
-      decay,
-      drift,
-      gravity,
-      scalar,
-      ovalScalar: 0.65,
-      random: Math.random() + 2,
-      tiltSin: 0,
-      tiltCos: 0,
-      wobbleX: ox,
-      wobbleY: oy,
-    });
-  }
-
-  if (state.rafId) return;
-  state.lastTs = performance.now();
-
-  const drawStar = (c, rInner, rOuter) => {
-    c.beginPath();
-    let rot = (Math.PI / 2) * 3;
-    const step = Math.PI / 5;
-    for (let i = 0; i < 5; i++) {
-      c.lineTo(Math.cos(rot) * rOuter, Math.sin(rot) * rOuter);
-      rot += step;
-      c.lineTo(Math.cos(rot) * rInner, Math.sin(rot) * rInner);
-      rot += step;
-    }
-    c.closePath();
-    c.fill();
-  };
-
-  const stepFrame = (now) => {
-    const dt = Math.min(2.2, Math.max(0.25, (now - state.lastTs) / 16.6667));
-    state.lastTs = now;
-    const ctx = state.ctx;
-    ctx.clearRect(0, 0, state.w, state.h);
-
-    const alive = [];
-    for (const p of state.particles) {
-      p.tick += dt;
-      if (p.tick >= p.totalTicks) continue;
-
-      p.x += (Math.cos(p.angle2D) * p.velocity + p.drift) * dt;
-      p.y += (Math.sin(p.angle2D) * p.velocity + p.gravity) * dt;
-      p.velocity *= Math.pow(p.decay, dt);
-      p.wobble += p.wobbleSpeed * dt;
-      p.wobbleX = p.x + 11 * p.scalar * Math.cos(p.wobble);
-      p.wobbleY = p.y + 11 * p.scalar * Math.sin(p.wobble);
-      p.tiltAngle += p.tiltSpeed * dt;
-      p.tiltSin = Math.sin(p.tiltAngle);
-      p.tiltCos = Math.cos(p.tiltAngle);
-      p.random = Math.random() + 2;
-
-      const progress = p.tick / p.totalTicks;
-      const alpha = progress > 0.58 ? Math.max(0, 1 - Math.pow((progress - 0.58) / 0.42, 1.4)) : 1;
-
-      const x1 = p.x + p.random * p.tiltCos;
-      const y1 = p.y + p.random * p.tiltSin;
-      const x2 = p.wobbleX + p.random * p.tiltCos;
-      const y2 = p.wobbleY + p.random * p.tiltSin;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      ctx.strokeStyle = p.color;
-
-      if (p.shape === 'circle') {
-        ctx.beginPath();
-        const rx = Math.max(1.5, Math.abs(x2 - x1) * p.ovalScalar);
-        const ry = Math.max(1.5, Math.abs(y2 - y1) * p.ovalScalar);
-        ctx.ellipse(p.x, p.y, rx, ry, (Math.PI / 10) * p.wobble, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.shape === 'star') {
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.tiltAngle);
-        ctx.scale(1, Math.max(0.35, Math.abs(p.tiltCos)));
-        drawStar(ctx, 4.5 * p.scalar, 9.5 * p.scalar);
-      } else if (p.shape === 'streamer') {
-        ctx.beginPath();
-        ctx.lineWidth = Math.max(2, 2.8 * p.scalar);
-        ctx.lineCap = 'round';
-        ctx.moveTo(p.x, p.y);
-        const mx = (p.x + p.wobbleX) * 0.5 + p.tiltSin * 7 * p.scalar;
-        const my = (p.y + p.wobbleY) * 0.5 + p.tiltCos * 7 * p.scalar;
-        ctx.quadraticCurveTo(mx, my, p.wobbleX + (p.wobbleX - p.x), p.wobbleY + (p.wobbleY - p.y));
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(Math.floor(p.x), Math.floor(p.y));
-        ctx.lineTo(Math.floor(p.wobbleX), Math.floor(y1));
-        ctx.lineTo(Math.floor(x2), Math.floor(y2));
-        ctx.lineTo(Math.floor(x1), Math.floor(p.wobbleY));
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-      alive.push(p);
-    }
-    state.particles = alive;
-    if (alive.length > 0) {
-      state.rafId = requestAnimationFrame(stepFrame);
-    } else {
-      window.removeEventListener('resize', state.onResize);
-      state.canvas.remove();
-      _confettiState = null;
-    }
-  };
-  state.rafId = requestAnimationFrame(stepFrame);
-}
-
-function celebrateConfetti(anchorEl) {
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const w = window.innerWidth || 1280;
-  const h = window.innerHeight || 720;
-  let ox = w * 0.84;
-  let oy = h * 0.16;
-  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-    const rect = anchorEl.getBoundingClientRect();
-    if (rect.width > 0 || rect.height > 0) {
-      ox = rect.left + rect.width * 0.5;
-      oy = rect.top + rect.height * 0.45;
-    }
-  }
-  _spawnConfettiBurst({
-    ox, oy, particleCount: 180, angle: 90, spread: 360,
-    startVelocity: 54, decay: 0.912, gravity: 1.05, ticks: 230, scalar: 1.28,
-  });
-  setTimeout(() => {
-    _spawnConfettiBurst({
-      x: 0.08, y: 0.68, particleCount: 70, angle: 58, spread: 64,
-      startVelocity: 64, decay: 0.91, gravity: 1.0, drift: 0.2, ticks: 220, scalar: 1.22,
-    });
-    _spawnConfettiBurst({
-      x: 0.92, y: 0.68, particleCount: 70, angle: 122, spread: 64,
-      startVelocity: 64, decay: 0.91, gravity: 1.0, drift: -0.2, ticks: 220, scalar: 1.22,
-    });
-  }, 150);
-  setTimeout(() => {
-    _spawnConfettiBurst({
-      ox, oy, particleCount: 45, angle: 90, spread: 360,
-      startVelocity: 36, decay: 0.915, gravity: 0.85, ticks: 210, scalar: 1.38,
-      shapes: ['star', 'circle'], colors: ['#fbbf24', '#fde047', '#f59e0b', '#fffbeb'],
-    });
-  }, 320);
-}
-
-function dismissStarPrompt(persist = true) {
-  if (_starAutoHideTimer) { clearTimeout(_starAutoHideTimer); _starAutoHideTimer = null; }
-  const box = document.getElementById('starPrompt');
-  if (box) box.classList.remove('show');
-  if (persist) {
-    _starStorageSet(STAR_DISMISSED_KEY, true);
-    fetch('/api/github-star-dismiss', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf: CSRF_TOKEN }),
-    }).catch(() => undefined);
-  }
-}
-
-function resetStarPrompt() {
-  if (_starAutoHideTimer) { clearTimeout(_starAutoHideTimer); _starAutoHideTimer = null; }
-  const box = document.getElementById('starPrompt');
-  const icon = document.getElementById('starPromptIcon');
-  const title = document.getElementById('starPromptTitle');
-  const desc = document.getElementById('starPromptDesc');
-  const actions = document.getElementById('starPromptActions');
-  if (box) box.classList.remove('is-thanks');
-  if (icon) icon.innerHTML = STAR_I18N.starIcon;
-  if (title) title.textContent = STAR_I18N.promptTitle;
-  if (desc) desc.textContent = STAR_I18N.promptDesc;
-  if (actions) {
-    actions.innerHTML = '';
-    const dismissBtn = document.createElement('button');
-    dismissBtn.type = 'button';
-    dismissBtn.className = 'btn ghost';
-    dismissBtn.textContent = STAR_I18N.dismiss;
-    dismissBtn.onclick = () => dismissStarPrompt(true);
-    const ctaBtn = document.createElement('button');
-    ctaBtn.type = 'button';
-    ctaBtn.className = 'btn star-cta';
-    ctaBtn.id = 'starActionBtn';
-    ctaBtn.textContent = STAR_I18N.cta;
-    ctaBtn.onclick = () => starInPlace();
-    actions.append(dismissBtn, ctaBtn);
-  }
-}
-
-function showThanksInPlace() {
-  if (_starAutoHideTimer) clearTimeout(_starAutoHideTimer);
-  const box = document.getElementById('starPrompt');
-  const icon = document.getElementById('starPromptIcon');
-  const title = document.getElementById('starPromptTitle');
-  const desc = document.getElementById('starPromptDesc');
-  const actions = document.getElementById('starPromptActions');
-  if (box) { box.classList.add('show'); box.classList.add('is-thanks'); }
-  if (icon) icon.innerHTML = STAR_I18N.sparkleIcon;
-  if (title) title.textContent = STAR_I18N.thanksTitle;
-  if (desc) desc.textContent = STAR_I18N.thanksDesc;
-  if (actions) {
-    actions.innerHTML = '';
-    const link = document.createElement('a');
-    link.className = 'btn ghost';
-    link.href = GITHUB_REPO_URL;
-    link.target = '_blank';
-    link.rel = 'noreferrer';
-    link.textContent = 'GitHub';
-    actions.appendChild(link);
-  }
-  _starAutoHideTimer = setTimeout(() => dismissStarPrompt(false), 5000);
-}
-
-async function starInPlace() {
-  const box = document.getElementById('starPrompt');
-  const btn = document.getElementById('starActionBtn');
-  if (btn) { btn.disabled = true; btn.textContent = STAR_I18N.starring; }
-  try {
-    const resp = await fetch('/api/github-star', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf: CSRF_TOKEN }),
-    });
-    const data = await resp.json().catch(() => ({ ok: false, fallback_url: GITHUB_REPO_URL }));
-    if (data.ok && data.starred) {
-      _starStorageSet(STAR_DONE_KEY, true);
-      _starStorageSet(STAR_DISMISSED_KEY, true);
-      showThanksInPlace();
-      celebrateConfetti(box);
-      return;
-    }
-    const targetUrl = data.fallback_url || GITHUB_REPO_URL;
-    const canPopup = !navigator.userActivation || navigator.userActivation.isActive !== false;
-    const opened = canPopup ? window.open(targetUrl, '_blank', 'noopener,noreferrer') : null;
-    if (opened) {
-      _starStorageSet(STAR_DISMISSED_KEY, true);
-      showThanksInPlace();
-      celebrateConfetti(box);
-      return;
-    }
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = STAR_I18N.openGh;
-      btn.onclick = () => {
-        window.open(targetUrl, '_blank', 'noopener,noreferrer');
-        _starStorageSet(STAR_DISMISSED_KEY, true);
-        showThanksInPlace();
-        celebrateConfetti(box);
-      };
-    }
-  } catch (err) {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = STAR_I18N.openGh;
-      btn.onclick = () => {
-        window.open(GITHUB_REPO_URL, '_blank', 'noopener,noreferrer');
-        _starStorageSet(STAR_DISMISSED_KEY, true);
-        showThanksInPlace();
-        celebrateConfetti(box);
-      };
-    }
-  }
-}
-
-function isMatureEnough(info) {
-  const m = (info && info.maturity) || {};
-  const ageHours = Number(m.age_hours || 0);
-  const taskCount = Number(m.task_count || 0);
-  const totalOps = Math.max(Number(m.server_ops || 0), _starGetInt(STAR_ACTIONS_KEY));
-  const sessions = _starGetInt(STAR_SESSIONS_KEY);
-  return (ageHours >= 0.25 && totalOps >= 5)
-    || (ageHours >= 24 && (sessions >= 3 || taskCount >= 2 || totalOps >= 2))
-    || (taskCount >= 3 && sessions >= 2);
-}
-
-function waitForVisibleAttention() {
-  return new Promise((resolve) => {
-    let calmTimer = null;
-    let seenSignal = false;
-    let done = false;
-    const signals = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart'];
-    const isViewClear = () => {
-      if (document.visibilityState !== 'visible' || !document.hasFocus()) return false;
-      const dlg = document.getElementById('settingsModal');
-      if (dlg && dlg.open) return false;
-      const upd = document.getElementById('updatePrompt');
-      if (upd && upd.classList.contains('show')) return false;
-      const toast = document.getElementById('toast');
-      if (toast && toast.classList.contains('show')) return false;
-      return true;
-    };
-    const cleanup = () => {
-      if (calmTimer) clearTimeout(calmTimer);
-      signals.forEach((ev) => window.removeEventListener(ev, onSignal, true));
-      document.removeEventListener('visibilitychange', scheduleCheck);
-      window.removeEventListener('focus', scheduleCheck);
-    };
-    const scheduleCheck = () => {
-      if (done) return;
-      if (calmTimer) clearTimeout(calmTimer);
-      if (!seenSignal || !isViewClear()) {
-        if (seenSignal && document.visibilityState === 'visible' && document.hasFocus()) {
-          calmTimer = setTimeout(scheduleCheck, 600);
-        }
-        return;
-      }
-      calmTimer = setTimeout(() => {
-        if (done) return;
-        if (!isViewClear()) {
-          scheduleCheck();
-          return;
-        }
-        done = true;
-        cleanup();
-        resolve();
-      }, 1200);
-    };
-    const onSignal = () => {
-      seenSignal = true;
-      scheduleCheck();
-    };
-    signals.forEach((ev) => window.addEventListener(ev, onSignal, { capture: true, passive: true }));
-    document.addEventListener('visibilitychange', scheduleCheck);
-    window.addEventListener('focus', scheduleCheck);
-  });
-}
-
-(function initStarPrompt() {
-  const canPersist = _canPersistStar();
-  if (canPersist) {
-    const nowMs = Date.now();
-    const lastMs = _starGetInt(STAR_LAST_SESSION_KEY);
-    if (!lastMs || (nowMs - lastMs) > 30 * 60 * 1000) {
-      _starSetInt(STAR_SESSIONS_KEY, _starGetInt(STAR_SESSIONS_KEY) + 1);
-      _starSetInt(STAR_LAST_SESSION_KEY, nowMs);
-    }
-  }
-
-  const params = new URLSearchParams(window.location.search || '');
-  if (params.get('star_preview') === '1') {
-    setTimeout(() => {
-      resetStarPrompt();
-      const box = document.getElementById('starPrompt');
-      if (box) box.classList.add('show');
-    }, 600);
-    return;
-  }
-
-  fetch('/api/github-star')
-    .then((r) => (r.ok ? r.json() : null))
-    .then(async (info) => {
-      if (!info) return;
-      if (info.starred === true) {
-        _starStorageSet(STAR_DONE_KEY, true);
-        _starStorageSet(STAR_DISMISSED_KEY, true);
-        return;
-      }
-      if (info.maturity && info.maturity.dismissed) {
-        _starStorageSet(STAR_DISMISSED_KEY, true);
-        return;
-      }
-      if (!canPersist || _starStorageGet(STAR_DISMISSED_KEY)) return;
-      if (!isMatureEnough(info)) return;
-      await waitForVisibleAttention();
-      if (_starStorageGet(STAR_DISMISSED_KEY) || _starStorageGet(STAR_DONE_KEY)) return;
-      resetStarPrompt();
-      const box = document.getElementById('starPrompt');
-      if (box) box.classList.add('show');
-    })
-    .catch(() => undefined);
-})();
-
-let _activeUpdateRef = '';
-function _updDismissKey(ref) {
-  return 'pro:update-dismissed:' + String(ref || 'latest');
-}
-function dismissUpdatePrompt(persist = true) {
-  const box = document.getElementById('updatePrompt');
-  if (box) box.classList.remove('show');
-  if (persist && _activeUpdateRef) {
-    try { localStorage.setItem(_updDismissKey(_activeUpdateRef), '1'); } catch (e) {}
-  }
-}
-function showUpdatePrompt(info) {
-  const box = document.getElementById('updatePrompt');
-  const pill = document.getElementById('updateVerPill');
-  const desc = document.getElementById('updatePromptDesc');
-  const diffLink = document.getElementById('updateDiffLink');
-  const btn = document.getElementById('updateActionBtn');
-  if (!box || !info) return;
-
-  _activeUpdateRef = String(info.target_ref || info.remote_short_sha || '');
-  const localLabel = 'v' + String(info.local_version || APP_VERSION);
-  if (pill) {
-    if (info.channel === 'release' && info.release_tag) {
-      pill.textContent = localLabel + ' -> ' + info.release_tag;
-    } else if (info.behind_count) {
-      pill.textContent = UPDATE_I18N.behind.replace('{n}', String(info.behind_count));
-    } else {
-      pill.textContent = _activeUpdateRef || 'main';
-    }
-  }
-  const summary = info.release_summary || info.commit_message || '';
-  const blockMsg = PAGE_LANG === 'en' ? (info.block_reason_en || info.block_reason || '') : (info.block_reason || '');
-  if (desc) {
-    if (!info.can_auto_update && blockMsg) {
-      desc.textContent = (summary ? summary + ' — ' : '') + blockMsg;
-    } else {
-      desc.textContent = summary || GITHUB_REPO_URL;
-    }
-  }
-  if (diffLink) {
-    diffLink.href = info.compare_url || GITHUB_REPO_URL;
-  }
-  if (btn) {
-    btn.style.display = info.can_auto_update ? 'inline-flex' : 'none';
-    btn.disabled = false;
-    btn.textContent = UPDATE_I18N.now;
-  }
-  const starBox = document.getElementById('starPrompt');
-  if (starBox) starBox.classList.remove('show');
-  box.classList.add('show');
-}
-
-async function checkForUpdates(force = true) {
-  const btn = document.getElementById('btnCheckUpdate');
-  const origHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    const lbl = btn.querySelector('span');
-    if (lbl) lbl.textContent = UPDATE_I18N.checking;
-  }
-  try {
-    const resp = await fetch('/api/update-status' + (force ? '?force=1' : ''));
-    const info = await resp.json().catch(() => null);
-    if (!info || !info.ok) {
-      showToast(UPDATE_I18N.offline, false);
-      return;
-    }
-    if (info.update_available) {
-      try { localStorage.removeItem(_updDismissKey(info.target_ref || info.remote_short_sha)); } catch (e) {}
-      showUpdatePrompt(info);
-    } else {
-      showToast(UPDATE_I18N.latest + ' (v' + String(info.local_version || APP_VERSION) + ')', true);
-    }
-  } catch (err) {
-    showToast(UPDATE_I18N.offline, false);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
-    }
-  }
-}
-
-async function _pollHealthAndReload(msgText) {
-  for (let i = 0; i < 20; i++) {
-    await new Promise((r) => setTimeout(r, 800));
-    try {
-      const r = await fetch('/api/health', { cache: 'no-store' });
-      if (r.ok) {
-        try { sessionStorage.setItem('fleet_flash', JSON.stringify({ text: msgText, ok: true })); } catch (e) {}
-        window.location.reload();
-        return;
-      }
-    } catch (e) {}
-  }
-  window.location.reload();
-}
-
-async function runSelfUpdate() {
-  const btn = document.getElementById('updateActionBtn');
-  if (btn) { btn.disabled = true; btn.textContent = UPDATE_I18N.updating; }
-  try {
-    const resp = await fetch('/api/self-update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf: CSRF_TOKEN }),
-    });
-    const data = await resp.json().catch(() => ({ ok: resp.ok, message: resp.statusText }));
-    const msgText = data.message || (data.ok ? 'Updated' : 'Update failed');
-    if (data.ok && data.restarting) {
-      if (btn) btn.textContent = UPDATE_I18N.restarting;
-      showToast(msgText, true);
-      setTimeout(() => { _pollHealthAndReload(msgText); }, 900);
-      return;
-    }
-    showToast(msgText, !!data.ok);
-    if (data.ok) {
-      dismissUpdatePrompt(false);
-    } else if (btn) {
-      btn.disabled = false;
-      btn.textContent = UPDATE_I18N.now;
-    }
-  } catch (err) {
-    showToast(String(err), false);
-    if (btn) { btn.disabled = false; btn.textContent = UPDATE_I18N.now; }
-  }
-}
-
-(function initUpdateCheck() {
-  const params = new URLSearchParams(window.location.search || '');
-  if (params.get('update_preview') === '1') {
-    setTimeout(() => {
-      showUpdatePrompt({
-        ok: true,
-        update_available: true,
-        channel: 'release',
-        target_ref: 'v3.1.0',
-        release_tag: 'v3.1.0',
-        release_summary: PAGE_LANG === 'en' ? 'iOS 27 Liquid Glass cockpit & one-click GitHub self-update.' : 'iOS 27 Liquid Glass 驾驶舱与一键自动更新上线。',
-        compare_url: GITHUB_REPO_URL + '/releases',
-        local_version: APP_VERSION,
-        can_auto_update: true,
-      });
-    }, 450);
-    return;
-  }
-  fetch('/api/update-status')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((info) => {
-      if (!info || !info.ok || !info.update_available) return;
-      const ref = String(info.target_ref || info.remote_short_sha || '');
-      try {
-        if (ref && localStorage.getItem(_updDismissKey(ref)) === '1') return;
-      } catch (e) {}
-      showUpdatePrompt(info);
-    })
-    .catch(() => undefined);
-})();
-"""
+from pathlib import Path
+
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _render_roi_chart_svg(
+    daily: list[dict[str, Any]],
+    plan_cost: float,
+    privacy: bool,
+    is_en: bool,
+) -> str:
+    """Render a zero-dependency 14-day cumulative ROI & daily spend SVG chart."""
+    if not daily:
+        return ""
+    w, h = 760.0, 220.0
+    pad_l, pad_r, pad_t, pad_b = 54.0, 20.0, 20.0, 32.0
+    plot_w = w - pad_l - pad_r
+    plot_h = h - pad_t - pad_b
+
+    cum_vals: list[float] = []
+    day_vals: list[float] = []
+    running = 0.0
+    for item in daily:
+        v = max(0.0, float(item.get("est_usd") or 0.0))
+        running += v
+        day_vals.append(v)
+        cum_vals.append(running)
+
+    max_y = max(plan_cost * 1.25, max(cum_vals, default=0.0) * 1.12, 10.0)
+    n = len(daily)
+    step_x = plot_w / max(1, n - 1) if n > 1 else plot_w
+    bar_w = max(8.0, min(22.0, (plot_w / max(1, n)) * 0.45))
+
+    def _xy(i: int, val: float) -> tuple[float, float]:
+        x = pad_l + (i * step_x if n > 1 else plot_w * 0.5)
+        y = pad_t + plot_h * (1.0 - min(1.0, val / max_y))
+        return x, y
+
+    pts = [_xy(i, v) for i, v in enumerate(cum_vals)]
+    line_d = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(pts))
+    area_d = f"{line_d} L{pts[-1][0]:.1f},{pad_t + plot_h:.1f} L{pts[0][0]:.1f},{pad_t + plot_h:.1f} Z"
+
+    bars_svg = []
+    for i, dv in enumerate(day_vals):
+        bx = pts[i][0] - bar_w / 2.0
+        bh = max(0.0, plot_h * (dv / max_y))
+        by = pad_t + plot_h - bh
+        bars_svg.append(
+            f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="4" '
+            f'fill="var(--info)" opacity="0.22"/>'
+        )
+
+    be_y = pad_t + plot_h * (1.0 - min(1.0, plan_cost / max_y))
+    be_lbl = "1× $••" if privacy else f"1× ${plan_cost:g}"
+    y_top_lbl = "$••" if privacy else f"${max_y:,.0f}"
+    y_mid_lbl = "$••" if privacy else f"${max_y * 0.5:,.0f}"
+
+    x_labels = []
+    label_step = max(1, n // 6)
+    for i, item in enumerate(daily):
+        if i == 0 or i == n - 1 or i % label_step == 0:
+            x_labels.append(
+                f'<text x="{pts[i][0]:.1f}" y="{h - 8:.1f}" text-anchor="middle" fill="var(--muted)" font-size="12" class="num">'
+                f'{html.escape(str(item.get("date") or ""))}</text>'
+            )
+
+    dots_svg = "".join(
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.5" fill="var(--ok)" stroke="var(--card)" stroke-width="1.5"/>'
+        for x, y in pts
+    )
+    end_x, end_y = pts[-1]
+    end_lbl = "$••.••" if privacy else f"${cum_vals[-1]:,.1f}"
+    legend = "累计等价价值 (折线) / 单日消耗 (柱)" if not is_en else "Cumulative ROI (line) / Daily spend (bars)"
+
+    return (
+        f'<svg class="roi-chart-svg" viewBox="0 0 {w:.0f} {h:.0f}" role="img" aria-label="{html.escape(legend)}">'
+        f'<defs><linearGradient id="roiAreaGrad" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0%" stop-color="#34C759" stop-opacity="0.34"/>'
+        f'<stop offset="100%" stop-color="#0A84FF" stop-opacity="0.02"/>'
+        f"</linearGradient></defs>"
+        f'<line x1="{pad_l:.1f}" y1="{pad_t:.1f}" x2="{w - pad_r:.1f}" y2="{pad_t:.1f}" stroke="var(--hairline)" stroke-width="1"/>'
+        f'<line x1="{pad_l:.1f}" y1="{pad_t + plot_h * 0.5:.1f}" x2="{w - pad_r:.1f}" y2="{pad_t + plot_h * 0.5:.1f}" stroke="var(--hairline)" stroke-width="1"/>'
+        f'<line x1="{pad_l:.1f}" y1="{pad_t + plot_h:.1f}" x2="{w - pad_r:.1f}" y2="{pad_t + plot_h:.1f}" stroke="var(--hairline)" stroke-width="1"/>'
+        f'<line x1="{pad_l:.1f}" y1="{be_y:.1f}" x2="{w - pad_r:.1f}" y2="{be_y:.1f}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4"/>'
+        f'<text x="{w - pad_r:.1f}" y="{max(pad_t + 12, be_y - 6):.1f}" text-anchor="end" fill="var(--warn)" font-size="12" font-weight="600" class="num">{html.escape(be_lbl)}</text>'
+        f'<text x="{pad_l - 8:.1f}" y="{pad_t + 4:.1f}" text-anchor="end" fill="var(--muted)" font-size="12" class="num">{html.escape(y_top_lbl)}</text>'
+        f'<text x="{pad_l - 8:.1f}" y="{pad_t + plot_h * 0.5 + 4:.1f}" text-anchor="end" fill="var(--muted)" font-size="12" class="num">{html.escape(y_mid_lbl)}</text>'
+        f'<text x="{pad_l - 8:.1f}" y="{pad_t + plot_h + 4:.1f}" text-anchor="end" fill="var(--muted)" font-size="12" class="num">$0</text>'
+        f'{"".join(bars_svg)}'
+        f'<path d="{area_d}" fill="url(#roiAreaGrad)"/>'
+        f'<path d="{line_d}" fill="none" stroke="var(--ok)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
+        f"{dots_svg}"
+        f'<text x="{min(w - pad_r - 4, end_x):.1f}" y="{max(pad_t + 14, end_y - 10):.1f}" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="600" class="num">{html.escape(end_lbl)}</text>'
+        f'{"".join(x_labels)}'
+        f"</svg>"
+    )
+
+
+def _load_static_asset(filename: str) -> str:
+    """Hot-reload static CSS/JS directly from disk so UI edits need no daemon restart."""
+    return (_STATIC_DIR / filename).read_text(encoding="utf-8")
 
 
 def _render_gauge_panel(pool: dict[str, Any], is_en: bool) -> str:
@@ -2577,7 +1044,7 @@ def render_cockpit_page(
         ensure_ascii=False,
     )
     js_block = (
-        _JS_TEMPLATE.replace("__LOCAL_PAID_USD__", f"{paid_local_used:.6f}")
+        _load_static_asset("cockpit.js").replace("__LOCAL_PAID_USD__", f"{paid_local_used:.6f}")
         .replace("__COPIED_LABEL__", json.dumps(t["copied"], ensure_ascii=False))
         .replace("__COPY_LABEL__", json.dumps(t["copy_cmd"], ensure_ascii=False))
         .replace("__COPY_ERR_LABEL__", json.dumps(t["copy_err"], ensure_ascii=False))
@@ -2617,7 +1084,7 @@ def render_cockpit_page(
 <title>{html.escape(t['page_title'])}</title>
 <link rel="stylesheet" href="/assets/lg/liquid-glass.css">
 <style>
-{_CSS_BLOCK}
+{_load_static_asset("cockpit.css")}
 </style>
 </head>
 <body>
@@ -2631,6 +1098,9 @@ def render_cockpit_page(
     <div id="navSeg" class="nav-seg" role="tablist" aria-label="Primary Navigation">
       <button type="button" id="tab-overview" role="tab" aria-selected="true" aria-controls="view-overview" data-value="overview" aria-pressed="true">
         <span>{html.escape(t['nav_overview'])}</span>
+      </button>
+      <button type="button" id="tab-roi" role="tab" aria-selected="false" aria-controls="view-roi" data-value="roi" aria-pressed="false">
+        <span>{html.escape(t['nav_roi'])}</span>
       </button>
       <button type="button" id="tab-approval" role="tab" aria-selected="false" aria-controls="view-approval" data-value="approval" aria-pressed="false">
         <span>{html.escape(t['nav_approval'])}</span>{nav_badge_html}
@@ -2682,6 +1152,72 @@ def render_cockpit_page(
           <a class="inline-link" href="{html.escape(GITHUB_REPO_URL)}" target="_blank" rel="noreferrer">{html.escape(t['github_repo'])} {ICONS['arrow_up_right']}</a>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="view-roi" class="view" role="tabpanel" aria-labelledby="tab-roi">
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">{html.escape(t['sec_roi_chart'])}</h2>
+          <div class="roi-kpis">
+            <span class="status-pill num">{html.escape('今日 ' if not is_en else 'Today ')}{html.escape('$••.••' if privacy else f'${float((lens or {}).get("today_usd") or 0.0):,.1f}')}</span>
+            <span class="status-pill num">7d {html.escape('$••.••' if privacy else f'${d7_usd:,.1f}')} ({(d7_usd / plan_cost):.2f}×)</span>
+            <span class="status-pill num">30d {html.escape('$••.••' if privacy else f'${float((lens or {}).get("d30_usd") or d7_usd):,.1f}')} ({(float((lens or {}).get("d30_usd") or d7_usd) / plan_cost):.2f}×)</span>
+          </div>
+        </div>
+        <div class="roi-chart-wrap">
+          {_render_roi_chart_svg(list((lens or {}).get('daily') or []), plan_cost, privacy, is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">{html.escape(t['sec_dispatch'])}</h2>
+        </div>
+        <div class="dispatch-grid">
+          <div class="dispatch-tile">
+            <div>
+              <h3>{html.escape('Colab L4 GPU 派单（强制自动停机）' if not is_en else 'Colab L4 GPU Offload (Auto-Stop)')}</h3>
+              <p>{html.escape('把重型脚本、评测与批量渲染甩给 200 CU 云端显卡，跑完自动关机停表' if not is_en else 'Offload heavy scripts to 200 CU cloud L4 GPU with mandatory auto-stop')}</p>
+            </div>
+            <div class="dispatch-foot">
+              <code>pro colab-run --gpu L4 script.py</code>
+              <button type="button" class="btn ghost" onclick="copyText(this, 'pro colab-run --gpu L4 script.py')">{ICONS['copy']} {html.escape(t['copy_cmd'])}</button>
+            </div>
+          </div>
+          <div class="dispatch-tile">
+            <div>
+              <h3>{html.escape('双 Google 账号一键清缓存切换' if not is_en else 'Clean Multi-Account Switch')}</h3>
+              <p>{html.escape('A 号 5h 池见底切 B 号前运行，清空旧账号快照与 Cookie 不碰代码' if not is_en else 'Clear stale telemetry snapshots & cookies before switching Google accounts')}</p>
+            </div>
+            <div class="dispatch-foot">
+              <code>pro switch-account --plan pro</code>
+              <button type="button" class="btn ghost" onclick="copyText(this, 'pro switch-account --plan pro')">{ICONS['copy']} {html.escape(t['copy_cmd'])}</button>
+            </div>
+          </div>
+          <div class="dispatch-tile">
+            <div>
+              <h3>{html.escape('Vertex AI 99% 拉闸应急恢复' if not is_en else 'Vertex AI Emergency Re-Enable')}</h3>
+              <p>{html.escape('若月中触发 99% 预算硬停需提前恢复 Vertex AI，终端执行此命令' if not is_en else 'Manually re-enable Vertex AI if 99% budget guard paused it mid-month')}</p>
+            </div>
+            <div class="dispatch-foot">
+              <code>gcloud services enable aiplatform.googleapis.com --project=&lt;PROJECT_ID&gt;</code>
+              <button type="button" class="btn ghost" onclick="copyText(this, 'gcloud services enable aiplatform.googleapis.com --project=<PROJECT_ID>')">{ICONS['copy']} {html.escape(t['copy_cmd'])}</button>
+            </div>
+          </div>
+          <div class="dispatch-tile">
+            <div>
+              <h3>{html.escape('快捷控制操作' if not is_en else 'Quick Control Actions')}</h3>
+              <p>{html.escape('手动拨动 5h 重置时钟或抓取最新 GCP 生效赠金账单' if not is_en else 'Trigger 5h rolling clock or refresh live GCP billing credits')}</p>
+            </div>
+            <div class="dispatch-foot">
+              {(f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn primary">{ICONS["bolt"]} {html.escape(t["btn_wakeup"])}</button></form>' if wakeup_ready else '')}
+              {(f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn">{ICONS["refresh"]} {html.escape(t["sync_gcp"])}</button></form>' if gcp_sync_ready else '')}
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   </section>
 
@@ -2871,7 +1407,7 @@ const topbarGlass = topbarEl ? mountGlass(topbarEl, {{
   blur: 1.5,
 }}) : null;
 
-const initView = ['overview', 'approval', 'system'].includes(window.location.hash.replace('#', ''))
+const initView = ['overview', 'roi', 'approval', 'system'].includes(window.location.hash.replace('#', ''))
   ? window.location.hash.replace('#', '')
   : 'overview';
 
@@ -2944,7 +1480,7 @@ if (window.matchMedia) {{
 }}
 window.addEventListener('hashchange', () => {{
   const h = window.location.hash.replace('#', '');
-  if (navSeg && ['overview', 'approval', 'system'].includes(h)) {{
+  if (navSeg && ['overview', 'roi', 'approval', 'system'].includes(h)) {{
     navSeg.select(h, {{ notify: false }});
   }}
 }});

@@ -2,7 +2,7 @@
 
 > A local compute telemetry & routing cockpit tailored for **Google AI Pro ($19.99/mo)** subscribers. Adapted from [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) under the MIT License, keeping full `PLAN_TIER=ultra` compatibility.
 
-[中文完整指南](./README.zh-CN.md) | [Architecture](./docs/ARCHITECTURE.md) | [iOS 27 UI Spec](./docs/UI-REDESIGN-IOS27.md) | [Setup Guide](./docs/SETUP-FROM-SCRATCH.md)
+[中文完整指南](./README.zh-CN.md) | [Architecture](./docs/ARCHITECTURE.md) | [iOS 27 UI Spec](./docs/UI-REDESIGN-IOS27.md) | [Setup Guide](./docs/SETUP-FROM-SCRATCH.md) | [V2 Roadmap](./docs/ROADMAP-V2.md)
 
 ### Live Cockpit (iOS 27 Liquid Glass Dark Theme, `?privacy=1` enabled)
 
@@ -25,7 +25,8 @@ This repository serves a zero-dependency **macOS System Monitor × iOS 27 Liquid
 
 ## 2. Dashboard Walkthrough & Telemetry Transparency
 
-- **Top Floating Island**: Segmented navigation (`Overview / Approvals / System & Projects`) powered by native `/assets/lg/*` refraction, plus Refresh (`R`), Settings (`S`), Privacy Mask (`?privacy=1`), Language (`?lang=en|zh`), and persistent Light/Dark theme toggle.
+- **Top Floating Island**: Segmented navigation (`Overview / ROI & Dispatch / Approvals / System & Projects`) powered by native `/assets/lg/*` refraction, plus Refresh (`R`), Settings (`S`), Privacy Mask (`?privacy=1`), Language (`?lang=en|zh`), and persistent Light/Dark theme toggle.
+- **ROI & Dispatch Tab**: 14-day cumulative ROI curve with `$19.99` break-even line and daily spend bars from `agy-lens`, plus one-click Compute Dispatch cards (Colab L4 offload, clean account switch, Vertex AI emergency re-enable, 5h wakeup, and GCP sync).
 - **Overview Tab**:
   - **Dual 140px Concentric Gauges**: Outer ring = 5h rolling quota, inner ring = 7d weekly quota.
   - **Routing Verdict & $19.99 ROI Card**: Recommended coding/triage model chips (click to copy), 7d API-equivalent value bar from `Agy Lens` (`1×` break-even marker), and one-click `Wake 5h Pool`.
@@ -75,6 +76,7 @@ pro sync-gcp-credits                 # Headless sync of active GCP billing credi
 pro colab-run --gpu L4 script.py     # Fail-safe Colab L4 runner with mandatory auto-stop
 pro switch-account --plan pro        # Clear cached snapshots & cookies when switching accounts
 pro doctor                           # Check local runtime and external tool health
+./macos_menubar/build.sh --launch    # Build & launch lightweight native macOS Menu Bar app
 ```
 
 ---
