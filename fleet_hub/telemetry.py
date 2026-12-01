@@ -359,7 +359,7 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
             pct = max(0.0, min(100.0, (rem / max(orig, 0.01)) * 100.0))
             tone = "warn" if pct < 15.0 else "live"
             eg_usd = float(eg.get("remaining_usd") if eg.get("remaining_usd") is not None else round(float(eg.get("remaining") or 0.0) / fx, 2)) if isinstance(eg, dict) else 0.0
-            prefix = "≈ " if cur != "$" else ""
+            prefix = ""
             native_tag = f"（原 {_fmt_native(rem_native)}）" if cur != "$" else ""
             native_tag_en = f" ({_fmt_native(rem_native)})" if cur != "$" else ""
             exp_note = (

@@ -884,7 +884,7 @@ html:not(.lg-on) .wake-glass {
 
 .w-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .w-body-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.w-val { font-size: 26px; font-weight: 600; line-height: 1.12; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-val { font-size: clamp(20px, 2vw, 26px); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-bar { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .w-bar-fill { height: 100%; border-radius: 999px; }
@@ -2301,7 +2301,25 @@ def render_cockpit_page(
         p_badge = _clean_badge(_pick_lang(p, "badge", is_en))
         p_primary = _pick_lang(p, "primary", is_en)
         p_detail = _pick_lang(p, "detail", is_en)
+        w_val_txt = p_primary
         short_detail = p_detail[:42] + ("…" if len(p_detail) > 42 else "")
+        if pool_id == "paid_gemini_api":
+            p_meta = p.get("meta") or {}
+            if p_meta.get("remaining_usd") is not None:
+                rem_u = float(p_meta["remaining_usd"])
+                bud_u = float(p_meta.get("budget_usd") or 0.0)
+                w_val_txt = "$••.••" if privacy else f"${rem_u:,.2f}"
+                if bud_u > 0:
+                    short_detail = (
+                        f"总额 ${bud_u:,.2f}" if not is_en else f"of ${bud_u:,.2f}"
+                    ) if not privacy else ("总额 $••.••" if not is_en else "of $••.••")
+            else:
+                w_val_txt = re.sub(r"^(?:剩余\s*|≈\s*)+", "", p_primary).strip()
+        elif pool_id == "ai_studio_daily":
+            m_cd = re.search(r"\d+h\s*\d+m", p_primary)
+            if m_cd:
+                w_val_txt = m_cd.group(0)
+                short_detail = "距每日重置" if not is_en else "Daily reset"
         icon_cls, icon_svg = _widget_icon(pool_id)
         color = _bar_color(pool_id, float(pct)) if isinstance(pct, (int, float)) else "var(--info)"
 
@@ -2322,14 +2340,14 @@ def render_cockpit_page(
             ring_svg = _ring_meter_svg(float(pct) if isinstance(pct, (int, float)) else None, color)
             body_html = (
                 f'<div class="w-body-split">'
-                f'<div class="w-body"><div class="w-val num">{html.escape(p_primary)}</div>'
+                f'<div class="w-body"><div class="w-val num">{html.escape(w_val_txt)}</div>'
                 f'<div class="w-sub">{html.escape(short_detail)}</div></div>'
                 f"{ring_svg}</div>"
             )
         else:
             pv = max(0.0, min(100.0, float(pct))) if isinstance(pct, (int, float)) else 0.0
             body_html = (
-                f'<div class="w-body"><div class="w-val num">{html.escape(p_primary)}</div>'
+                f'<div class="w-body"><div class="w-val num">{html.escape(w_val_txt)}</div>'
                 f'<div class="w-sub">{html.escape(short_detail)}</div></div>'
                 f'<div class="w-bar"><div class="w-bar-fill" style="width:{pv:.1f}%;background:{color};"></div></div>'
             )
