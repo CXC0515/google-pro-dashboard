@@ -1,73 +1,199 @@
 # Google AI Pro Dashboard (`Fleet-Hub v3.0 Pro Edition`)
 
-> 本项目基于 MIT 开源项目 [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) 改造，保留上游 MIT `LICENSE` 与全部核心探针能力，专门面向 **Google AI Pro（\$19.99/月）** 进行配额校准、配置解耦与安全增强，同时保留 `PLAN_TIER=ultra` 向上兼容。
+> 一套面向 **Google AI Pro（\$19.99/月）** 订阅者的本地算力监控与调度驾驶舱（基于 MIT 开源项目 [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) 改造，保留上游 MIT `LICENSE` 与 `PLAN_TIER=ultra` 向上兼容）。
 
-[English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md) | [工程技能精华](./docs/MATTPOCOCK-SKILLS-PLAYBOOK.md)
-
----
-
-## Pro 版做了哪些核心改造
-
-1. **Pro 档默认基数与双档自适应（`PLAN_TIER=pro|ultra`）**
-   - 默认 `PLAN_TIER=pro`：自动匹配 **\$19.99/月** 回本分母、**200 CU/月** Colab GPU 基数、**1,000 积分/月** Flow 基数、**\$10/月** GCP 赠金账本（可跨月累积，优先留给 VPS / Cloud Storage / 高价值 API，不自动乱烧）。
-   - 告警与参谋建议全部改为**百分比阈值**，不再因 Ultra 固定门槛导致 Pro 提示失真。
-   - 若未来升级 Ultra，只需把本地 `secrets.env` 中改为 `PLAN_TIER=ultra` 即可无缝切换。
-2. **Colab 自动关火开关（`pro colab-run`）**
-   - 用 Python `try / finally` 包裹官方 `google-colab-cli`，无论云端任务正常结束、报错还是中断，都**强制拉取产物 + 强制执行 `colab stop` 停表**，并记录耗时与 CU 消耗到 `logs/colab_cu_ledger.csv`。
-3. **换电脑 / 换 Google 账号彻底解耦（`pro switch-account`）**
-   - 公开仓库只放通用代码与 `.env.example` / `rules.example.json` 模板，所有密钥、Cookie、本地路径均留在 `~/.config/google-pro-dashboard/`（`chmod 600`）。
-   - 换号时跑一条 `pro switch-account --plan pro`，一键清理旧账号快照与 Cookie 缓存，不碰任何代码文件。
-4. **模块化安装脚本（`scripts/bootstrap.sh`）**
-   - 外部轮子按需选装：`--with-wheels`（`agy-lens` 回本统计、`antigravity-usage` 5h 池唤醒、`apprise` 手机推送）、`--with-agent-desktop`（macOS 桌面自动化）、`--with-skills`（看板技能）、`--with-mattpocock`（可选工程技能，默认不覆盖你现有全局规则）。
+[English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [iOS 27 视觉设计方案](./docs/UI-REDESIGN-IOS27.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md)
 
 ---
 
-## 快速部署（换机 5 分钟复现）
+## 1. 这是干什么的？
+
+订阅 Google AI Pro（\$19.99/月）后，后台其实同时开通了多个**独立计费、互不抢额度**的算力池：
+- **本地 Antigravity 编程池**：主力写代码、多文件重构与测试（Gemini 与 Claude 各自拥有独立的 5h 滚动窗口 + 7d 周池）；
+- **Google Colab GPU**：每月 200 CU（约 100+ 小时 L4 显卡），适合跑重脚本、评测与批量渲染；
+- **Google Cloud 赠金**：每月 \$10 官方账单抵扣额度，可用于付费 Gemini API、Vertex AI 或轻量云服务；
+- **AI Studio 网页端**：每日重置的独立免费百万上下文池，适合全量代码审阅、长文与音视频分析；
+- **Google Drive 云盘存储**与可选 **Flow 积分**。
+
+本项目在本地 `http://127.0.0.1:7788` 起一个零外部依赖的 **macOS 系统监控 × iOS 27 Liquid Glass** 网页驾驶舱，把所有池子的实时水位、回本倍数、调度决策、防空转脚本与审批流收进一屏。
+
+---
+
+## 2. 界面上每个区域分别是什么？
+
+### 顶栏（悬浮液态玻璃控制岛）
+- **中间三段导航**：
+  - `总览`：日常看盘首屏，3 秒扫完所有算力水位与回本进度；
+  - `任务审批`：展示后台 Agent 通过隔离 Git Worktree 提交上来的待合入工单与任务历史（未派发过后台工单时为空，属正常状态）；
+  - `系统与项目`：展示未接入的可选算力池激活命令、GCP 生效赠金到期明细、算力调度参谋建议，以及 `AI-Projects` 项目矩阵。
+- **右上角工具组**：刷新遥测（快捷键 `R`）、校准设置（快捷键 `S`）、隐私脱敏（`?privacy=1`，遮罩金额与路径）、中英切换（`?lang=zh|en`）、明暗主题切换（默认跟随系统，手动切换后自动记忆在浏览器本地）。
+
+### 「总览」首屏各部件说明
+1. **Antigravity 双 140px 同心大表盘**
+   - 左表盘为 Gemini，右表盘为 Claude；**外环 = 5h 滚动额度，内环 = 7d 周额度**。
+   - 5h 窗口从首次调用才开始倒计时；两个池子独立计时，一个见底时可立刻切另一个错峰使用。
+2. **当下决策与 \$19.99 回本能量卡**
+   - 自动给出当前最优编码模型与分诊模型（点击模型胶囊一键复制 ID）；
+   - **7d 回本能量槽**：由本地 `Agy Lens` 统计近 7 天折算 API 等价美元价值，除以 \$19.99 订阅费（`1×` 刻度线即回本线）；
+   - **唤醒 5h 池**：当某个 5h 池闲置满额时，点击即可提前拨动 5 小时重置时钟。
+3. **云端算力 Widget 宫格（自动 4 格 / 接入 Flow 后自动 5 格）**
+   - **Colab GPU**：剩余 CU 与约合 L4 小时数；
+   - **GCP 赠金**：当前可用余额与总额（非美元结算账户如 `JPY` 自动折算 USD 展示），右上角按钮支持无头同步最新账单；
+   - **云盘存储**：Pro 附赠云盘剩余空间；
+   - **AI Studio**：距每日免费额度重置的倒计时与时间环；
+   - **Flow**（已登录 `gflow` 后自动出现）：当月剩余积分。
+4. **底部单行状态 Dock**
+   - **`Antigravity`**：本地原生 IDE / 语言服务器连接状态与版本号；
+   - **`Agy Lens`**：本地上下文与等价 API 账单统计插件，为回本能量槽提供数据；
+   - **`Agent Desktop`**：Vercel Labs 开源的 macOS 辅助功能树（AX Tree）桌面操控工具，供 AI 无截图操控 Chrome 等原生窗口。*注：在 macOS 后台服务（`launchd`）下因系统 TCC 权限按宿主 App 隔离，常显示为空心灰点，不影响看盘；如需在终端或 IDE 中启用，运行 `agent-desktop status` 与 `agent-desktop permissions --guide` 授权即可；*
+   - **`推送通知`**（底层为 Apprise）：对应设置弹窗中的「推送通知 URL」（支持 Telegram `tgram://...`、Bark `bark://...` 等），未配置时为空心灰点；
+   - 右侧提供当前版本号与一键「检查更新」（对比 GitHub `main` 分支）。
+
+---
+
+## 3. 从 0 到 1 安装、启动与日常运维
+
+### 3.1 安装（仅需 Python >= 3.11）
 
 ```bash
 git clone https://github.com/CXC0515/google-pro-dashboard.git
 cd google-pro-dashboard
 
-# 1. 极简启动（零外部依赖，仅需 Python >= 3.11）
+# 方式 A：极简安装（零外部依赖）
 ./scripts/bootstrap.sh --minimal
 
-# 2. 推荐 Pro 完整组合（含 agy-lens 回本统计 + antigravity-usage 5h 唤醒 + apprise 推送）
+# 方式 B：推荐 Pro 完整组合（含 agy-lens 回本统计 + 5h 唤醒 + 推送能力）
 ./scripts/bootstrap.sh --with-wheels --with-skills
 
-# 3. 如需 macOS 桌面操控与后台常驻
+# 方式 C：完整安装并注册 macOS / Linux 后台常驻服务
 ./scripts/bootstrap.sh --all --start-service
 ```
 
-启动前台驾驶舱：
+### 3.2 打开与重启驾驶舱
+
+安装完成后，浏览器访问：**http://127.0.0.1:7788**
+
 ```bash
+# 后台常驻服务重启（改完代码或更新后执行）
+pro service restart
+# 若未将 pro 加入全局 PATH，可直接用完整路径：
+# ./bin/fleet service restart
+
+# 查看后台服务状态
+pro service status
+
+# 未安装后台服务时，在终端前台直接运行
 pro daemon
-# 浏览器打开 http://127.0.0.1:7788
 ```
 
-常用命令：
-- `pro status` / `pro status --privacy`：查看各算力池实时余量与路由建议
-- `pro wakeup`：主动触发 Antigravity 5h 滚动窗口时钟
-- `pro sync-gcp-credits`：无头读取 GCP 账单生效赠金与到期日
-- `pro colab-run --gpu L4 <script.py>`：带自动关火和 CU 记账的 Colab 执行器（支持 `--dry-run` 预览）
-- `pro switch-account --plan pro`：切换 Google 账号前一键清理旧账号缓存
-- `pro doctor`：体检本机 Antigravity 与各外部轮子状态
-
----
-
-## 同步上游更新（Upstream Sync）
+### 3.3 常用命令行速查
 
 ```bash
-git remote add upstream https://github.com/IMYin/google-ultra-maximizer.git 2>/dev/null || true
-git fetch upstream
+pro status                          # 终端查看全部算力池与路由建议
+pro status --privacy                # 脱敏输出（隐藏邮箱与本机路径）
+pro wakeup                          # 主动唤醒 Antigravity 5h 窗口时钟
+pro sync-gcp-credits                # 无头抓取 GCP 账单生效赠金与到期日
+pro colab-run --gpu L4 script.py    # 丢给 Colab L4 运行并强制自动停机防空转
+pro switch-account --plan pro       # 切换 Google 账号前一键清空旧账号缓存
+pro doctor                          # 体检 Antigravity 与各外围工具状态
 ```
 
 ---
 
-## 测试与开源许可
+## 4. 两条核心自动化线怎么接通？
+
+### 4.1 自动化线一：Google Drive 共享内存总线（让 AI Studio 网页版免费审全量代码）
+
+AI Studio 网页版拥有每日免费百万上下文额度，但无法直接读取本机磁盘。通过 Google Drive 软链接搭建「共享内存总线」，即可实现零复制粘贴联动：
+
+1. **安装并登录 Google Drive for Desktop**（https://www.google.com/drive/download/ 或 `brew install --cask google-drive`）。
+   - **关键避坑**：首次引导弹出「选择要从计算机同步的文件夹（Documents / Desktop / Downloads）」时，**务必点击「跳过」**！绝不要把带 `.git` 或 `node_modules` 的整个代码目录塞进电脑备份，否则云盘同步会损坏 Git 索引。
+2. **在云盘建立 `AI-Projects` 总线目录**（挂载路径通常为 `~/Library/CloudStorage/GoogleDrive-<你的邮箱>/我的云端硬盘/AI-Projects`）：
+   - 总表 `_REGISTRY.md`：登记接入的项目，驾驶舱「系统与项目 → 项目矩阵」直接读取此表（第 4 列为摘要，可随时手动编辑）。
+   - 每个项目目录 `<项目名>/` 下保留 5 个标准槽位：
+     - `00_CODEBASE_SNAPSHOT.md`：干净源码单文件快照（供 AI Studio 网页版点一下即可全量审阅代码）
+     - `01_ARCHITECTURE.md`：项目架构与开发规范
+     - `02_HANDOFF.md`：当前进度交接
+     - `INBOX.md`：收件箱（按 `## [YYYY-MM-DD] 标题` 写入需求或 AI Studio 审阅意见，驾驶舱后台 `daemon.py` 会自动扫描分诊）
+     - `04_DELIVERY/`：大体积交付物、视频、PDF、数据集
+3. **在本地项目建 `.ai` 软链接并做 Git 本地忽略**：
+   ```bash
+   ln -s ~/Library/CloudStorage/GoogleDrive-<你的邮箱>/我的云端硬盘/AI-Projects/<项目名> /path/to/<项目名>/.ai
+   echo ".ai" >> /path/to/<项目名>/.git/info/exclude
+   ```
+   *使用 `.git/info/exclude` 仅在本机生效，不会污染公开仓库的 `.gitignore`，也不会泄露个人邮箱路径。*
+4. **挂本地 `post-commit` 钩子实现零手动更新**：
+   - 在项目 `.git/hooks/post-commit` 放入轻量 Python 钩子，每次 `git commit` 自动将 `git ls-files` 跟踪的干净源码打包刷新到 `.ai/00_CODEBASE_SNAPSHOT.md`，并把最新提交摘要和日期自动写回 `AI-Projects/_REGISTRY.md`。
+   - 需要审代码时，打开 https://aistudio.google.com 点 `+` → 从 Google 云端硬盘选 `00_CODEBASE_SNAPSHOT.md` 即可直接开审。
+
+---
+
+### 4.2 自动化线二：GCP \$10 赠金 × Vertex AI 软硬结合防超支护栏
+
+Google AI Pro 主订阅账号每月附赠 \$10 Google Cloud 赠金（无需找外部兑换码）：
+1. **领取赠金**：登录 Pro 主账号，前往 **Google Developer Program**（https://developers.google.com/program ）或在 **AI Studio**（https://aistudio.google.com/ ）按引导一键领取并绑定到 Google Cloud 结算账号；在 https://console.cloud.google.com/billing/credits 可核实生效赠金。
+2. **安装并授权 `gcloud`**（用于配置 Vertex AI 与防超支护栏）：
+   ```bash
+   brew install --cask google-cloud-sdk
+   gcloud auth login && gcloud auth application-default login
+   ```
+3. **绑定项目并开启 Vertex AI 与护栏 API**：
+   ```bash
+   gcloud config set project <YOUR_PROJECT_ID>
+   gcloud billing projects link <YOUR_PROJECT_ID> --billing-account=<YOUR_BILLING_ACCOUNT_ID>
+   gcloud auth application-default set-quota-project <YOUR_PROJECT_ID>
+   gcloud services enable aiplatform.googleapis.com billingbudgets.googleapis.com cloudbilling.googleapis.com pubsub.googleapis.com cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com eventarc.googleapis.com cloudscheduler.googleapis.com serviceusage.googleapis.com --project=<YOUR_PROJECT_ID>
+   ```
+4. **搭建「软通知 + 99% 硬停 Vertex AI + 月初自动恢复」闭环**（不解绑结算账号，下月免手动重绑）：
+   - **创建 Pub/Sub 主题与毛消耗预算**（币种须与结算账号一致，美元填 `10USD`，日元填 `1500JPY`；**务必加 `--credit-types-treatment=exclude-all-credits`**，否则赠金抵扣后账单为 0 永远不会触发告警）：
+     ```bash
+     gcloud pubsub topics create vertex-budget-guard --project=<YOUR_PROJECT_ID>
+     gcloud billing budgets create \
+       --billing-account=<YOUR_BILLING_ACCOUNT_ID> \
+       --billing-project=<YOUR_PROJECT_ID> \
+       --display-name="Vertex AI Pro Monthly Guard" \
+       --budget-amount=10USD \
+       --calendar-period=month \
+       --filter-projects=projects/<YOUR_PROJECT_NUMBER> \
+       --credit-types-treatment=exclude-all-credits \
+       --threshold-rule=percent=0.50,basis=current-spend \
+       --threshold-rule=percent=0.80,basis=current-spend \
+       --threshold-rule=percent=0.95,basis=current-spend \
+       --threshold-rule=percent=0.99,basis=current-spend \
+       --notifications-rule-pubsub-topic=projects/<YOUR_PROJECT_ID>/topics/vertex-budget-guard
+     ```
+   - **99% 硬拉闸**：部署一个最小权限专用服务账号的 Gen2 Cloud Function 订阅 `vertex-budget-guard`，当 `costAmount >= 0.99 * budgetAmount` 时调用 Service Usage API 停用 `aiplatform.googleapis.com`（结算账号保持绑定不动）。
+   - **每月 1 号自动恢复**：创建 Cloud Scheduler 定时任务（`5 0 1 * *`，`Asia/Shanghai`），自动 POST `https://serviceusage.googleapis.com/v1/projects/<YOUR_PROJECT_ID>/services/aiplatform.googleapis.com:enable`。
+   - **月中应急手动恢复命令**（如触发 99% 拉闸后需要提前重新开启 Vertex AI）：
+     ```bash
+     gcloud services enable aiplatform.googleapis.com --project=<YOUR_PROJECT_ID>
+     ```
+
+*(说明：Google Cloud 账单聚合本身存在约 15 到 60 分钟延迟，避免编写无节制的死循环并发请求。)*
+
+---
+
+## 5. 双 Google 账号解耦切换
+
+- 所有密钥与本地运行参数均存放在 `~/.config/google-pro-dashboard/secrets.env`（`chmod 600`），公开代码仓库零个人硬编码。
+- 同一台电脑在两个 Pro 账号之间接力时，本地项目代码天然共享；切换账号后执行：
+  ```bash
+  pro switch-account --plan pro
+  ```
+  即可一键清空旧账号的遥测快照与 Cookie 缓存，再按提示重新登录新账号探针即可。
+
+---
+
+## 6. 开发测试与同步上游
 
 ```bash
+# 运行全部 28 项单元测试（含 Pro 模式零 Ultra 残留守卫与开源隐私卫生守卫）
 python3 -m unittest discover -s tests -v
 bash -n scripts/bootstrap.sh
+
+# 可选：同步上游仓库更新
+git remote add upstream https://github.com/IMYin/google-ultra-maximizer.git 2>/dev/null || true
+git fetch upstream
 ```
 
 [MIT License](./LICENSE)（保留原作者版权声明）

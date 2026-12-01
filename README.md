@@ -1,33 +1,94 @@
 # Google AI Pro Dashboard (`Fleet-Hub v3.0 Pro Edition`)
 
-> Adapted from [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) under the MIT License. Tailored for **Google AI Pro (\$19.99/mo)** with automatic tier presets (`PLAN_TIER=pro|ultra`), fail-safe Colab auto-stop (`pro colab-run`), clean account switching (`pro switch-account`), and modular bootstrapping.
+> A local compute telemetry & routing cockpit tailored for **Google AI Pro (\$19.99/mo)** subscribers. Adapted from [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) under the MIT License, keeping full `PLAN_TIER=ultra` compatibility.
 
-[中文文档](./README.zh-CN.md) | [Architecture](./docs/ARCHITECTURE.md) | [Setup Guide](./docs/SETUP-FROM-SCRATCH.md)
+[中文完整指南](./README.zh-CN.md) | [Architecture](./docs/ARCHITECTURE.md) | [iOS 27 UI Spec](./docs/UI-REDESIGN-IOS27.md) | [Setup Guide](./docs/SETUP-FROM-SCRATCH.md)
 
-## Quick Start
+---
+
+## 1. What It Does
+
+A single **Google AI Pro (\$19.99/mo)** plan includes multiple independent compute pools that do not compete for the same quota:
+- **Local Antigravity Coding Pools**: Gemini and Claude each have an independent 5h rolling window plus a 7d weekly pool.
+- **Google Colab GPU**: 200 CU/month (~100+ hours on an L4 GPU) for heavy scripts, benchmarks, and batch rendering.
+- **Google Cloud Credits**: \$10/month recurring billing credit usable for Paid Gemini API, Vertex AI, or lightweight Cloud Run services.
+- **AI Studio Web**: Daily-resetting 1M-token free pool for whole-repo code review, long docs, and video/audio audits.
+- **Google Drive Storage** and optional **Flow Credits**.
+
+This repository serves a zero-dependency **macOS System Monitor × iOS 27 Liquid Glass** dashboard at `http://127.0.0.1:7788` so you can see every pool at a glance and route work automatically.
+
+---
+
+## 2. Dashboard Walkthrough
+
+- **Top Floating Island**: Segmented navigation (`Overview / Approvals / System & Projects`) powered by native `/assets/lg/*` refraction, plus Refresh (`R`), Settings (`S`), Privacy Mask (`?privacy=1`), Language (`?lang=en|zh`), and persistent Light/Dark theme toggle.
+- **Overview Tab**:
+  - **Dual 140px Concentric Gauges**: Outer ring = 5h rolling quota, inner ring = 7d weekly quota.
+  - **Routing Verdict & \$19.99 ROI Card**: Recommended coding/triage model chips (click to copy), 7d API-equivalent value bar from `Agy Lens` (`1×` break-even marker), and one-click `Wake 5h Pool`.
+  - **Adaptive 4/5-Tile Compute Widgets**: Colab GPU, GCP Credits (auto USD conversion for non-USD billing accounts like `JPY` + one-click sync), Drive Storage, AI Studio daily countdown ring, plus Flow automatically when connected.
+  - **Bottom Status Dock**: Live status pills for `Antigravity`, `Agy Lens`, `Agent Desktop` (macOS Accessibility tree CLI; shows hollow dot under `launchd` due to per-app macOS TCC scoping — verify in terminal via `agent-desktop status`), and `Alerts` (Apprise webhook notifications), plus one-click GitHub update check.
+- **Approvals Tab**: Worktree merge review tickets and task history (empty until background tasks are submitted via `pro register-delivery`).
+- **System & Projects Tab**: Optional pools ready to activate, active GCP grants & expiry table, Pro Burn Advisor recommendations, and the `AI-Projects` matrix loaded from `_REGISTRY.md`.
+
+---
+
+## 3. Quick Start (0 to 1)
+
+Requires **Python >= 3.11**.
 
 ```bash
 git clone https://github.com/CXC0515/google-pro-dashboard.git
 cd google-pro-dashboard
 
-# Minimal (Python >= 3.11 stdlib only)
+# Minimal (stdlib only)
 ./scripts/bootstrap.sh --minimal
 
-# Recommended wheels (agy-lens + antigravity-usage + apprise) + dashboard skills
+# Recommended Pro stack (agy-lens + 5h wakeup + apprise + skills)
 ./scripts/bootstrap.sh --with-wheels --with-skills
 
-# Start cockpit on http://127.0.0.1:7788
-pro daemon
+# Full install + background daemon service
+./scripts/bootstrap.sh --all --start-service
 ```
 
-## Key Pro-Edition Additions
+Open **http://127.0.0.1:7788**. Daily operations:
 
-- **Tier-aware presets (`PLAN_TIER=pro|ultra`)**: Pro defaults to `\$19.99/mo` ROI baseline, `200 CU/mo` Colab, `1,000` Flow credits, and `\$10/mo` GCP credits (preserved for VPS / Cloud Storage / high-value API usage).
-- **Fail-safe Colab runner (`pro colab-run`)**: Wraps `google-colab-cli` in `try/finally` to always call `colab stop` and log CU usage to `logs/colab_cu_ledger.csv`.
-- **Clean account switch (`pro switch-account`)**: Clears cached per-account telemetry snapshots and headless cookies without touching repository code.
-- **Decoupled personal rules**: Customize red-zone and routing keywords locally via `~/.config/google-pro-dashboard/rules.local.json` (see `rules.example.json`).
+```bash
+pro service restart                  # Restart background daemon (or ./bin/fleet service restart)
+pro daemon                           # Run in foreground if not installed as a service
+pro status                           # Live pool status & routing verdict
+pro wakeup                           # Start idle Antigravity 5h clock early
+pro sync-gcp-credits                 # Headless sync of active GCP billing credits
+pro colab-run --gpu L4 script.py     # Fail-safe Colab L4 runner with mandatory auto-stop
+pro switch-account --plan pro        # Clear cached snapshots & cookies when switching accounts
+pro doctor                           # Check local runtime and external tool health
+```
 
-## Tests & License
+---
+
+## 4. Two Automation Pipelines
+
+### 4.1 Google Drive Shared Memory Bus (Zero-Copy AI Studio Web Reviews)
+1. Install **Google Drive for Desktop** and **click Skip** on the computer folder backup step (never sync `.git` or `node_modules`).
+2. Create `My Drive/AI-Projects/` with `_REGISTRY.md` and per-project folders containing `00_CODEBASE_SNAPSHOT.md`, `01_ARCHITECTURE.md`, `02_HANDOFF.md`, `INBOX.md`, and `04_DELIVERY/`.
+3. Symlink `.ai` inside your local repo and ignore it locally via `.git/info/exclude`:
+   ```bash
+   ln -s ~/Library/CloudStorage/GoogleDrive-<email>/My\ Drive/AI-Projects/<project> /path/to/<project>/.ai
+   echo ".ai" >> /path/to/<project>/.git/info/exclude
+   ```
+4. Add a local `.git/hooks/post-commit` hook that packs `git ls-files` into `.ai/00_CODEBASE_SNAPSHOT.md` and updates `_REGISTRY.md` automatically after every commit. In AI Studio Web, attach `00_CODEBASE_SNAPSHOT.md` from Drive for full-codebase reviews.
+
+### 4.2 GCP \$10 Credits × Vertex AI 99% Budget Guard (No Billing Unlink)
+1. Claim your monthly \$10 credit via [Google Developer Program](https://developers.google.com/program) or [Google AI Studio](https://aistudio.google.com/) and link it to a Cloud Billing account (no external promo code required).
+2. Authenticate `gcloud`, link your project, enable Vertex AI & guard APIs, and create a gross-spend monthly budget (`--credit-types-treatment=exclude-all-credits`, e.g. `10USD` or `1500JPY`) with 50% / 80% / 95% / 99% email alerts + Pub/Sub topic `vertex-budget-guard`.
+3. Deploy a minimal-privilege Gen2 Cloud Function that disables `aiplatform.googleapis.com` at `>= 99%` (keeping billing linked), plus a Cloud Scheduler job on the 1st of each month (`5 0 1 * *`) to re-enable `aiplatform.googleapis.com` automatically.
+4. **Emergency manual re-enable command** (if triggered mid-month):
+   ```bash
+   gcloud services enable aiplatform.googleapis.com --project=<YOUR_PROJECT_ID>
+   ```
+
+---
+
+## 5. Tests & License
 
 ```bash
 python3 -m unittest discover -s tests -v
