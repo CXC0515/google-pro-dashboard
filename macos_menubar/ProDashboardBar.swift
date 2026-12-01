@@ -19,8 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        setBarTitle("G --  C --")
-        rebuildMenu(state: nil, errorText: "Loading…")
+        setBarTitle("Gem --  Cla --")
+        rebuildMenu(state: nil, errorText: "正在连接本地驾驶舱…")
         refreshState()
         timer = Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { [weak self] _ in
             self?.refreshState()
@@ -33,6 +33,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         btn.attributedTitle = NSAttributedString(string: text, attributes: [.font: font])
     }
 
+    private func fmtTokens(_ n: Double) -> String {
+        if n >= 1_000_000_000 { return String(format: "%.2fB", n / 1_000_000_000) }
+        if n >= 1_000_000 { return String(format: "%.1fM", n / 1_000_000) }
+        if n >= 1_000 { return String(format: "%.1fK", n / 1_000) }
+        return "\(Int(n))"
+    }
+
+    private func dotColor(forPct pct: Double?) -> NSColor {
+        guard let p = pct else { return NSColor.secondaryLabelColor }
+        if p >= 40 { return NSColor.systemGreen }
+        if p >= 15 { return NSColor.systemOrange }
+        return NSColor.systemRed
+    }
+
+    private func infoRow(
+        dot: NSColor? = nil,
+        label: String,
+        value: String = "",
+        bold: Bool = false,
+        secondary: Bool = false
+    ) -> NSMenuItem {
+        let item = NSMenuItem()
+        let width: CGFloat = 310
+        let height: CGFloat = 24
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+
+        let attr = NSMutableAttributedString()
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: bold ? .semibold : .regular)
+        let valFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        let primaryColor = secondary ? NSColor.secondaryLabelColor : NSColor.labelColor
+
+        if let c = dot {
+            attr.append(NSAttributedString(string: "●  ", attributes: [
+                .font: NSFont.systemFont(ofSize: 10),
+                .foregroundColor: c,
+                .baselineOffset: 1.0
+            ]))
+        }
+        attr.append(NSAttributedString(string: label, attributes: [
+            .font: font,
+            .foregroundColor: primaryColor
+        ]))
+        if !value.isEmpty {
+            attr.append(NSAttributedString(string: "  \(value)", attributes: [
+                .font: valFont,
+                .foregroundColor: NSColor.labelColor
+            ]))
+        }
+
+        let tf = NSTextField(labelWithAttributedString: attr)
+        tf.lineBreakMode = .byTruncatingTail
+        tf.frame = NSRect(x: 14, y: 3, width: width - 28, height: 18)
+        container.addSubview(tf)
+        item.view = container
+        return item
+    }
+
     @objc private func refreshState() {
         guard let url = URL(string: "\(baseURL)/api/state") else { return }
         var req = URLRequest(url: url, timeoutInterval: 6.0)
@@ -41,14 +98,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 if let err = err {
-                    self.setBarTitle("Pro Offline")
+                    self.setBarTitle("Pro 离线")
                     self.rebuildMenu(state: nil, errorText: err.localizedDescription)
                     return
                 }
                 guard let data = data,
                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    self.setBarTitle("Pro Err")
-                    self.rebuildMenu(state: nil, errorText: "Invalid /api/state JSON")
+                    self.setBarTitle("Pro 异常")
+                    self.rebuildMenu(state: nil, errorText: "无法解析 /api/state")
                     return
                 }
                 self.updateFromState(obj)
@@ -69,63 +126,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 cPct = "\(Int(v.rounded()))%"
             }
         }
-        setBarTitle("G \(gPct)  C \(cPct)")
+        setBarTitle("Gem \(gPct)  Cla \(cPct)")
         rebuildMenu(state: state, errorText: nil)
     }
 
     private func rebuildMenu(state: [String: Any]?, errorText: String?) {
         let menu = NSMenu()
-        let titleItem = NSMenuItem(title: "Google AI Pro Dashboard", action: nil, keyEquivalent: "")
-        titleItem.isEnabled = false
-        menu.addItem(titleItem)
+        menu.autoenablesItems = false
+
+        menu.addItem(infoRow(label: "Google AI Pro Dashboard", bold: true))
 
         if let err = errorText {
-            let errItem = NSMenuItem(title: "状态: \(err)", action: nil, keyEquivalent: "")
-            errItem.isEnabled = false
-            menu.addItem(errItem)
+            menu.addItem(infoRow(dot: NSColor.systemRed, label: err, secondary: true))
         } else if let state = state {
             if let routing = state["routing"] as? [String: Any],
                let hl = routing["headline_zh"] as? String, !hl.isEmpty {
-                let rItem = NSMenuItem(title: hl, action: nil, keyEquivalent: "")
-                rItem.isEnabled = false
-                menu.addItem(rItem)
+                menu.addItem(infoRow(label: hl, secondary: true))
             }
             menu.addItem(NSMenuItem.separator())
 
             let pools = state["pools"] as? [[String: Any]] ?? []
             for p in pools {
                 let pid = p["pool"] as? String ?? ""
+                let pct = p["pct_5h"] as? Double ?? p["pct"] as? Double
                 let primary = (p["primary"] as? String ?? "").replacingOccurrences(of: " · ", with: " / ")
-                let label: String
                 switch pid {
-                case "agy_gemini_weekly": label = "Gemini: \(primary)"
-                case "agy_claude_5h": label = "Claude: \(primary)"
-                case "colab_cu": label = "Colab: \(primary)"
+                case "agy_gemini_weekly":
+                    menu.addItem(infoRow(dot: dotColor(forPct: pct), label: "Gemini:", value: primary))
+                case "agy_claude_5h":
+                    menu.addItem(infoRow(dot: dotColor(forPct: pct), label: "Claude:", value: primary))
+                case "colab_cu":
+                    menu.addItem(infoRow(dot: dotColor(forPct: pct), label: "Colab GPU:", value: primary))
                 case "paid_gemini_api":
                     if let meta = p["meta"] as? [String: Any], let rem = meta["remaining_usd"] as? Double {
-                        label = String(format: "GCP 赠金: $%.2f", rem)
+                        menu.addItem(infoRow(dot: NSColor.systemBlue, label: "GCP 赠金:", value: String(format: "$%.2f", rem)))
                     } else {
-                        label = "GCP 赠金: \(primary)"
+                        menu.addItem(infoRow(dot: NSColor.systemBlue, label: "GCP 赠金:", value: primary))
                     }
-                case "flow_credits": label = "Flow: \(primary)"
-                default: continue
+                case "flow_credits":
+                    menu.addItem(infoRow(dot: NSColor.systemOrange, label: "Flow:", value: primary))
+                default:
+                    continue
                 }
-                let item = NSMenuItem(title: label, action: nil, keyEquivalent: "")
-                item.isEnabled = false
-                menu.addItem(item)
             }
 
-            if let lens = state["lens"] as? [String: Any], let d7 = lens["d7_usd"] as? Double, d7 > 0 {
-                let roi = d7 / 19.99
-                let lItem = NSMenuItem(title: String(format: "7d 回本: $%.1f (%.2f×)", d7, roi), action: nil, keyEquivalent: "")
-                lItem.isEnabled = false
-                menu.addItem(lItem)
+            if let lens = state["lens"] as? [String: Any] {
+                menu.addItem(NSMenuItem.separator())
+                if let d7 = lens["d7_usd"] as? Double, d7 > 0 {
+                    let roi = d7 / 19.99
+                    menu.addItem(infoRow(dot: NSColor.systemGreen, label: "7d 回本:", value: String(format: "$%.1f (%.2f×)", d7, roi)))
+                }
+                if let tok = lens["all_tokens"] as? Double, tok > 0 {
+                    let hit = lens["cache_hit_pct"] as? Double ?? 0
+                    menu.addItem(infoRow(dot: NSColor.systemPurple, label: "累计 Token:", value: "\(fmtTokens(tok))  缓存 \(String(format: "%.0f%%", hit))"))
+                }
             }
         }
 
         menu.addItem(NSMenuItem.separator())
         menu.addItem(makeItem("打开驾驶舱", action: #selector(openDashboard), key: "o"))
-        menu.addItem(makeItem("打开回本曲线与调度台", action: #selector(openROI), key: "d"))
+        menu.addItem(makeItem("打开热力图与调度台", action: #selector(openROI), key: "d"))
         menu.addItem(makeItem("唤醒 5h 池", action: #selector(triggerWakeup), key: "w"))
         menu.addItem(makeItem("立即刷新", action: #selector(refreshState), key: "r"))
         menu.addItem(NSMenuItem.separator())
@@ -137,19 +197,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeItem(_ title: String, action: Selector, key: String) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
+        item.isEnabled = true
         return item
     }
 
     @objc private func openDashboard() {
-        if let url = URL(string: baseURL) {
-            NSWorkspace.shared.open(url)
-        }
+        if let url = URL(string: baseURL) { NSWorkspace.shared.open(url) }
     }
 
     @objc private func openROI() {
-        if let url = URL(string: "\(baseURL)/#roi") {
-            NSWorkspace.shared.open(url)
-        }
+        if let url = URL(string: "\(baseURL)/#roi") { NSWorkspace.shared.open(url) }
     }
 
     @objc private func triggerWakeup() {
@@ -165,9 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             try? task.run()
             task.waitUntilExit()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                self.refreshState()
-            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self.refreshState() }
         }
     }
 

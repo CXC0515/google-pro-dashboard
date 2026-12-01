@@ -423,7 +423,7 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
         return None
     try:
         proc = subprocess.run(
-            wrap_cmd([str(cli), "--json", "--days", "30"]),
+            wrap_cmd([str(cli), "--json", "--days", "91"]),
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -436,19 +436,39 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
         today = totals.get("today") or {}
         d7 = totals.get("d7") or {}
         d30 = totals.get("d30") or {}
+        all_tot = totals.get("all") or d30 or d7
         d30_usd = float(d30.get("est_cost_usd") or d7.get("est_cost_usd") or 0.0)
+
+        in_tok = int(all_tot.get("input") or 0)
+        out_tok = int(all_tot.get("output") or 0)
+        cache_tok = int(all_tot.get("cache_read") or 0)
+        think_tok = int(all_tot.get("thinking") or 0)
+        all_tokens = in_tok + out_tok + cache_tok + think_tok
+        total_in = in_tok + cache_tok
+        cache_hit_pct = round((cache_tok / total_in) * 100.0, 1) if total_in > 0 else 0.0
+
         raw_daily = hist.get("daily") or []
-        daily_out: list[dict[str, Any]] = []
+        heatmap_out: list[dict[str, Any]] = []
+        daily_14: list[dict[str, Any]] = []
+        active_days = 0
         if isinstance(raw_daily, list) and raw_daily:
-            total_tok = sum(int(x.get("tokens") or 0) for x in raw_daily if isinstance(x, dict))
+            last_30_tok = sum(int(x.get("tokens") or 0) for x in raw_daily[-30:] if isinstance(x, dict))
+            for item in raw_daily[-91:]:
+                if not isinstance(item, dict):
+                    continue
+                tok = int(item.get("tokens") or 0)
+                calls = int(item.get("calls") or 0)
+                if calls > 0 or tok > 0:
+                    active_days += 1
+                heatmap_out.append({"date": str(item.get("date") or ""), "tokens": tok, "calls": calls})
             for item in raw_daily[-14:]:
                 if not isinstance(item, dict):
                     continue
                 tok = int(item.get("tokens") or 0)
                 day_usd = float(item.get("est_cost_usd")) if item.get("est_cost_usd") is not None else (
-                    round(d30_usd * (tok / total_tok), 2) if total_tok > 0 else 0.0
+                    round(d30_usd * (tok / last_30_tok), 2) if last_30_tok > 0 else 0.0
                 )
-                daily_out.append(
+                daily_14.append(
                     {
                         "date": str(item.get("date") or "")[-5:],
                         "tokens": tok,
@@ -456,6 +476,24 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
                         "est_usd": day_usd,
                     }
                 )
+
+        by_model_out: list[dict[str, Any]] = []
+        raw_models = hist.get("by_model") or []
+        if isinstance(raw_models, list):
+            for m in raw_models[:5]:
+                if not isinstance(m, dict):
+                    continue
+                m_tok = int(m.get("input") or 0) + int(m.get("output") or 0) + int(m.get("cache_read") or 0) + int(m.get("thinking") or 0)
+                by_model_out.append(
+                    {
+                        "name": str(m.get("display_name") or m.get("model") or "unknown"),
+                        "pool": str(m.get("pool") or "other"),
+                        "tokens": m_tok,
+                        "calls": int(m.get("calls") or 0),
+                        "est_usd": round(float(m.get("est_cost_usd") or 0.0), 2),
+                    }
+                )
+
         return {
             "today_usd": float(today.get("est_cost_usd") or 0.0),
             "today_calls": int(today.get("calls") or 0),
@@ -463,7 +501,17 @@ def fetch_agy_lens_summary(timeout: float = 3.5) -> dict[str, Any] | None:
             "d7_calls": int(d7.get("calls") or 0),
             "d30_usd": d30_usd,
             "d30_calls": int(d30.get("calls") or 0),
-            "daily": daily_out,
+            "all_tokens": all_tokens,
+            "input_tokens": in_tok,
+            "output_tokens": out_tok,
+            "cache_read_tokens": cache_tok,
+            "cache_hit_pct": cache_hit_pct,
+            "all_calls": int(all_tot.get("calls") or 0),
+            "conversations": int(all_tot.get("conversations") or 0),
+            "active_days": active_days,
+            "daily": daily_14,
+            "heatmap": heatmap_out,
+            "by_model": by_model_out,
         }
     except (subprocess.SubprocessError, OSError, ValueError, json.JSONDecodeError):
         return None

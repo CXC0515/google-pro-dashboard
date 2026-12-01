@@ -358,6 +358,73 @@ from pathlib import Path
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
+def _fmt_tok(n: int | float) -> str:
+    val = float(n or 0)
+    if val >= 1_000_000_000:
+        return f"{val / 1_000_000_000:.2f}B"
+    if val >= 1_000_000:
+        return f"{val / 1_000_000:.1f}M"
+    if val >= 1_000:
+        return f"{val / 1_000:.1f}K"
+    return str(int(val))
+
+
+def _render_heatmap_html(heatmap: list[dict[str, Any]], is_en: bool) -> str:
+    """Render a 13-week (91-day) PowerTools/GitHub-style token activity heatmap."""
+    if not heatmap:
+        return ""
+    max_tok = max((int(d.get("tokens") or 0) for d in heatmap), default=0)
+    cells: list[str] = []
+    for d in heatmap[-91:]:
+        tok = int(d.get("tokens") or 0)
+        calls = int(d.get("calls") or 0)
+        dt = str(d.get("date") or "")
+        if tok <= 0 or max_tok <= 0:
+            lvl = ""
+        else:
+            ratio = tok / max_tok
+            lvl = " l4" if ratio >= 0.72 else (" l3" if ratio >= 0.42 else (" l2" if ratio >= 0.16 else " l1"))
+        tip = f"{dt} | {_fmt_tok(tok)} tokens | {calls} {'calls' if is_en else '次调用'}"
+        cells.append(f'<span class="hm-cell{lvl}" title="{html.escape(tip)}"></span>')
+    day_lbls = ("Mon", "", "Wed", "", "Fri", "", "") if is_en else ("一", "", "三", "", "五", "", "")
+    day_spans = "".join(f"<span>{d}</span>" for d in day_lbls)
+    less_lbl = "Less" if is_en else "少"
+    more_lbl = "More" if is_en else "多"
+    return (
+        f'<div class="hm-wrap">'
+        f'<div class="hm-grid-outer">'
+        f'<div class="hm-days">{day_spans}</div>'
+        f'<div class="hm-grid">{"".join(cells)}</div>'
+        f"</div>"
+        f'<div class="hm-legend"><span>{less_lbl}</span>'
+        f'<span class="hm-cell"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span class="hm-cell l3"></span><span class="hm-cell l4"></span>'
+        f"<span>{more_lbl}</span></div></div>"
+    )
+
+
+def _render_model_breakdown_html(by_model: list[dict[str, Any]], privacy: bool, is_en: bool) -> str:
+    if not by_model:
+        return f'<div class="verdict-reason">{"No model data yet" if is_en else "暂无模型消耗明细"}</div>'
+    total_tok = sum(int(m.get("tokens") or 0) for m in by_model) or 1
+    colors = ("var(--info)", "var(--purple)", "var(--ok)", "var(--warn)", "#32ADE6")
+    rows: list[str] = []
+    for idx, m in enumerate(by_model[:5]):
+        tok = int(m.get("tokens") or 0)
+        pct = min(100.0, (tok / total_tok) * 100.0)
+        cost_txt = "$••" if privacy else f"${float(m.get('est_usd') or 0.0):,.1f}"
+        clr = colors[idx % len(colors)]
+        rows.append(
+            f'<div class="model-row">'
+            f'<div class="model-row-top">'
+            f'<span class="model-row-name">{html.escape(str(m.get("name") or ""))}</span>'
+            f'<span class="num" style="color:var(--muted);flex-shrink:0;">{_fmt_tok(tok)} ({cost_txt})</span>'
+            f"</div>"
+            f'<div class="model-row-bar"><div class="model-row-fill" style="width:{pct:.1f}%;background:{clr};"></div></div>'
+            f"</div>"
+        )
+    return f'<div class="model-list">{"".join(rows)}</div>'
+
+
 def _render_roi_chart_svg(
     daily: list[dict[str, Any]],
     plan_cost: float,
@@ -1157,19 +1224,59 @@ def render_cockpit_page(
 
   <section id="view-roi" class="view" role="tabpanel" aria-labelledby="tab-roi">
     <div class="stack">
+      <div class="tok-kpi-grid">
+        <article class="card tok-kpi">
+          <span class="tok-kpi-lbl">{html.escape('累计总 Tokens' if not is_en else 'Total Tokens')}</span>
+          <span class="tok-kpi-val num">{_fmt_tok(int((lens or {}).get('all_tokens') or 0))}</span>
+          <span class="tok-kpi-sub num">{html.escape('输入 ' if not is_en else 'In ')}{_fmt_tok(int((lens or {}).get('input_tokens') or 0))} / {html.escape('输出 ' if not is_en else 'Out ')}{_fmt_tok(int((lens or {}).get('output_tokens') or 0))}</span>
+        </article>
+        <article class="card tok-kpi">
+          <span class="tok-kpi-lbl">{html.escape('缓存命中率' if not is_en else 'Cache Hit Rate')}</span>
+          <span class="tok-kpi-val num" style="color:var(--ok);">{float((lens or {}).get('cache_hit_pct') or 0.0):.1f}%</span>
+          <span class="tok-kpi-sub num">{html.escape('缓存复用 ' if not is_en else 'Cache read ')}{_fmt_tok(int((lens or {}).get('cache_read_tokens') or 0))}</span>
+        </article>
+        <article class="card tok-kpi">
+          <span class="tok-kpi-lbl">{html.escape('累计调用' if not is_en else 'Total Calls')}</span>
+          <span class="tok-kpi-val num">{int((lens or {}).get('all_calls') or (lens or {}).get('d7_calls') or 0):,}</span>
+          <span class="tok-kpi-sub num">{html.escape('活跃 ' if not is_en else 'Active ')}{int((lens or {}).get('active_days') or 0)} {html.escape('天' if not is_en else 'days')} / {int((lens or {}).get('conversations') or 0)} {html.escape('会话' if not is_en else 'chats')}</span>
+        </article>
+        <article class="card tok-kpi">
+          <span class="tok-kpi-lbl">{html.escape('30d 等价价值' if not is_en else '30d API Value')}</span>
+          <span class="tok-kpi-val num">{html.escape('$••.••' if privacy else f'${float((lens or {}).get("d30_usd") or d7_usd):,.1f}')}</span>
+          <span class="tok-kpi-sub num">{(float((lens or {}).get("d30_usd") or d7_usd) / plan_cost):.2f}× {html.escape('回本' if not is_en else 'ROI')}</span>
+        </article>
+      </div>
+
       <section class="card">
         <div class="card-head">
-          <h2 class="card-title">{html.escape(t['sec_roi_chart'])}</h2>
-          <div class="roi-kpis">
-            <span class="status-pill num">{html.escape('今日 ' if not is_en else 'Today ')}{html.escape('$••.••' if privacy else f'${float((lens or {}).get("today_usd") or 0.0):,.1f}')}</span>
-            <span class="status-pill num">7d {html.escape('$••.••' if privacy else f'${d7_usd:,.1f}')} ({(d7_usd / plan_cost):.2f}×)</span>
-            <span class="status-pill num">30d {html.escape('$••.••' if privacy else f'${float((lens or {}).get("d30_usd") or d7_usd):,.1f}')} ({(float((lens or {}).get("d30_usd") or d7_usd) / plan_cost):.2f}×)</span>
-          </div>
+          <h2 class="card-title">{html.escape('91 天算力活动热力图' if not is_en else '91-Day Activity Heatmap')}</h2>
+          <span class="status-pill num">{int((lens or {}).get('active_days') or 0)} {html.escape('天活跃' if not is_en else 'active days')}</span>
         </div>
-        <div class="roi-chart-wrap">
-          {_render_roi_chart_svg(list((lens or {}).get('daily') or []), plan_cost, privacy, is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
-        </div>
+        {_render_heatmap_html(list((lens or {}).get('heatmap') or []), is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
       </section>
+
+      <div class="roi-split">
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">{html.escape(t['sec_roi_chart'])}</h2>
+            <div class="roi-kpis">
+              <span class="status-pill num">{html.escape('今日 ' if not is_en else 'Today ')}{html.escape('$••.••' if privacy else f'${float((lens or {}).get("today_usd") or 0.0):,.1f}')}</span>
+              <span class="status-pill num">7d {html.escape('$••.••' if privacy else f'${d7_usd:,.1f}')} ({(d7_usd / plan_cost):.2f}×)</span>
+            </div>
+          </div>
+          <div class="roi-chart-wrap">
+            {_render_roi_chart_svg(list((lens or {}).get('daily') or []), plan_cost, privacy, is_en) or f'<div class="verdict-reason">{html.escape(t["roi_empty"])}</div>'}
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">{html.escape('模型消耗分布' if not is_en else 'Model Breakdown')}</h2>
+            <span class="status-pill num">{len(list((lens or {}).get('by_model') or []))}</span>
+          </div>
+          {_render_model_breakdown_html(list((lens or {}).get('by_model') or []), privacy, is_en)}
+        </section>
+      </div>
 
       <section class="card">
         <div class="card-head">
