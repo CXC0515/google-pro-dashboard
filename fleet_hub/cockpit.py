@@ -409,6 +409,9 @@ class CockpitServer:
 
                 task_id = str(form.get("task_id", "")).strip()
                 if parsed.path == "/api/create-task":
+                    import hashlib
+                    from .triage import triage_task
+
                     repo_map = resolve_repo_map(cockpit.ai_hub)
                     proj = str(form.get("project", "")).strip()
                     title = str(form.get("title", "")).strip()
@@ -419,36 +422,61 @@ class CockpitServer:
                     elif proj not in repo_map:
                         ok_c, msg_c = False, f"未登记的项目: {proj}"
                     else:
-                        inbox_path = cockpit.ai_hub / proj / "INBOX.md"
-                        inbox_path.parent.mkdir(parents=True, exist_ok=True)
-                        bjt_today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+                        bjt_now = datetime.now(timezone(timedelta(hours=8)))
+                        bjt_today = bjt_now.strftime("%Y-%m-%d")
                         entry_title = title.splitlines()[0].strip()[:80]
                         entry_body = body_txt or title
                         exec_prefix = "[executor: gemini-research]\n" if executor == "gemini-research" else ""
-                        section = f"\n## [{bjt_today}] {entry_title}\n{exec_prefix}{entry_body}\n"
-                        write_err: Exception | None = None
-                        for attempt in range(4):
-                            try:
-                                existing = inbox_path.read_text(encoding="utf-8") if inbox_path.exists() else f"# {proj} INBOX\n"
-                                inbox_path.write_text(existing.rstrip("\n") + "\n" + section, encoding="utf-8")
-                                write_err = None
-                                break
-                            except OSError as exc:
-                                write_err = exc
-                                if exc.errno in (errno.EDEADLK, errno.EAGAIN, errno.EBUSY) and attempt < 3:
-                                    time.sleep(0.18 * (attempt + 1))
-                                    continue
-                                break
-                        if write_err is not None:
-                            ok_c, msg_c = False, f"写入 {proj}/INBOX.md 失败（云盘同步锁冲突，请稍后重试）: {write_err}"
-                        else:
-                            from .daemon import scan_once
+                        raw_md = f"## [{bjt_today}] {entry_title}\n{exec_prefix}{entry_body}"
+                        sha = hashlib.sha256(f"{proj}\n{raw_md}".encode("utf-8")).hexdigest()
+                        new_tid = f"{proj}-{bjt_now.strftime('%Y%m%d')}-{sha[:8]}"
 
-                            try:
-                                scan_once(cockpit.db, cockpit.ai_hub)
-                            except OSError:
-                                pass
-                            ok_c, msg_c = True, f"已写入 {proj}/INBOX.md 并入队（{entry_title}）"
+                        # 1. Local SQLite is the authoritative source of truth (immune to cloud FileProvider locks)
+                        runtime_sec = load_secrets()
+                        triage = triage_task(cockpit.db, proj, entry_title, raw_md, "", runtime_sec)
+                        zone = str(triage.get("zone") or "YELLOW")
+                        init_status = "BLOCKED_RED_ZONE" if zone == "RED" else "READY"
+                        inbox_path = cockpit.ai_hub / proj / "INBOX.md"
+                        task_rec = {
+                            "task_id": new_tid,
+                            "project": proj,
+                            "project_repo_path": str(repo_map[proj].get("local_path") or ""),
+                            "title": entry_title,
+                            "source_file": str(inbox_path),
+                            "content_sha256": sha,
+                            "raw_markdown": raw_md,
+                            "pool": str(triage.get("pool") or "agy_core"),
+                            "zone": zone,
+                            "status": init_status,
+                            "cost_summary": f"{triage.get('mode', 'rules')} · cockpit_direct",
+                            "triage_json": json.dumps(triage, ensure_ascii=False),
+                        }
+                        cockpit.db.upsert_task(task_rec)
+                        cockpit.db.add_event(new_tid, "INGESTED", f"status={init_status} (cockpit_direct)")
+
+                        # 2. Best-effort non-blocking mirror to Google Drive INBOX.md (never fails the request)
+                        try:
+                            inbox_path.parent.mkdir(parents=True, exist_ok=True)
+                            existing = inbox_path.read_text(encoding="utf-8") if inbox_path.exists() else f"# {proj} INBOX\n"
+                            if raw_md not in existing:
+                                inbox_path.write_text(existing.rstrip("\n") + "\n\n" + raw_md + "\n", encoding="utf-8")
+                        except OSError:
+                            pass
+
+                        # 3. Auto-dispatch immediately if low-risk GREEN & Low-Risk Auto-Dispatch is ON
+                        dispatched_note = ""
+                        if init_status == "READY" and zone == "GREEN" and cockpit.db.get_meta("turbo_low_risk_enabled", "0") == "1":
+                            ok_d, _msg_d, meta_d = dispatch_task_to_antigravity(task_rec, cockpit.ai_hub, model="flash")
+                            if ok_d:
+                                cid_d = str(meta_d.get("conversation_id") or "")
+                                cockpit.db.update_task_fields(
+                                    new_tid,
+                                    status="RUNNING",
+                                    cost_summary=f"turbo:flash:{cid_d[:8]}" if cid_d else "turbo:flash",
+                                )
+                                cockpit.db.add_event(new_tid, "DISPATCHED", f"model=flash conversation_id={cid_d}")
+                                dispatched_note = "，已自动派发执行"
+                        ok_c, msg_c = True, f"已创建任务「{entry_title}」{dispatched_note}"
                     if is_json:
                         self._send_json(200 if ok_c else 400, {"ok": ok_c, "message": msg_c})
                     else:
