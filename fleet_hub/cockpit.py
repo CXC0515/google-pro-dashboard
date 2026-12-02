@@ -411,6 +411,7 @@ class CockpitServer:
                     proj = str(form.get("project", "")).strip()
                     title = str(form.get("title", "")).strip()
                     body_txt = str(form.get("body", "")).strip()
+                    executor = str(form.get("executor", "antigravity")).strip().lower()
                     if not title:
                         ok_c, msg_c = False, "请先输入任务标题或需求"
                     elif proj not in repo_map:
@@ -421,7 +422,8 @@ class CockpitServer:
                         bjt_today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
                         entry_title = title.splitlines()[0].strip()[:80]
                         entry_body = body_txt or title
-                        section = f"\n## [{bjt_today}] {entry_title}\n{entry_body}\n"
+                        exec_prefix = "[executor: gemini-research]\n" if executor == "gemini-research" else ""
+                        section = f"\n## [{bjt_today}] {entry_title}\n{exec_prefix}{entry_body}\n"
                         with inbox_path.open("a", encoding="utf-8") as fh:
                             fh.write(section)
                         from .daemon import scan_once

@@ -676,6 +676,16 @@ def dispatch_task_to_antigravity(
     cloud_delivery = ai_hub / project / "04_DELIVERY"
     ws_delivery = (Path(repo_path) / ".ai" / "04_DELIVERY") if repo_path and (Path(repo_path) / ".ai").exists() else cloud_delivery
     route_line = f"- 当前实时水位路由建议：{route_note}\n" if route_note else ""
+    is_gemini_research = "[executor: gemini-research]" in raw_md.lower()
+    exec_rule = (
+        "1. 本任务明确指定使用 **Gemini 深度调研执行器**：请先读取 `gemini-web-research` Skill，优先用 `agent-desktop` 驱动本机已登录的 `Gemini.app`（或桌面 Chrome 的 `gemini.google.com/app` Deep Research）完成深度调研以复用独立消费者额度，并将完整 Markdown 报告落盘到 "
+        f"`{ws_delivery}`。\n"
+        if is_gemini_research
+        else (
+            "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入交付目录 "
+            f"`{ws_delivery}`（优先使用项目工作区内路径以自动同步云端且避免跨区弹窗），不要污染代码仓库的 `main` 分支。\n"
+        )
+    )
 
     prompt_text = (
         f"请执行来自 Google Drive INBOX 的任务（task_id: {task_id}）。\n"
@@ -685,8 +695,7 @@ def dispatch_task_to_antigravity(
         f"{route_line}\n"
         f"### 任务需求\n{raw_md}\n\n"
         "### 执行与交付规范\n"
-        "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入交付目录 "
-        f"`{ws_delivery}`（优先使用项目工作区内路径以自动同步云端且避免跨区弹窗），不要污染代码仓库的 `main` 分支。\n"
+        f"{exec_rule}"
         "2. 若本任务需要修改代码仓库，请在隔离分支与 git worktree 中修改、运行单元测试，并在完成后调用 "
         f"`fleet register-delivery --task-id {task_id}` 提交审批单（禁止直推 `main`）。"
     )
