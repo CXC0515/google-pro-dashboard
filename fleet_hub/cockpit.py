@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import re
 import subprocess
 import sys
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -424,12 +426,29 @@ class CockpitServer:
                         entry_body = body_txt or title
                         exec_prefix = "[executor: gemini-research]\n" if executor == "gemini-research" else ""
                         section = f"\n## [{bjt_today}] {entry_title}\n{exec_prefix}{entry_body}\n"
-                        with inbox_path.open("a", encoding="utf-8") as fh:
-                            fh.write(section)
-                        from .daemon import scan_once
+                        write_err: Exception | None = None
+                        for attempt in range(4):
+                            try:
+                                existing = inbox_path.read_text(encoding="utf-8") if inbox_path.exists() else f"# {proj} INBOX\n"
+                                inbox_path.write_text(existing.rstrip("\n") + "\n" + section, encoding="utf-8")
+                                write_err = None
+                                break
+                            except OSError as exc:
+                                write_err = exc
+                                if exc.errno in (errno.EDEADLK, errno.EAGAIN, errno.EBUSY) and attempt < 3:
+                                    time.sleep(0.18 * (attempt + 1))
+                                    continue
+                                break
+                        if write_err is not None:
+                            ok_c, msg_c = False, f"写入 {proj}/INBOX.md 失败（云盘同步锁冲突，请稍后重试）: {write_err}"
+                        else:
+                            from .daemon import scan_once
 
-                        scan_once(cockpit.db, cockpit.ai_hub)
-                        ok_c, msg_c = True, f"已写入 {proj}/INBOX.md 并入队（{entry_title}）"
+                            try:
+                                scan_once(cockpit.db, cockpit.ai_hub)
+                            except OSError:
+                                pass
+                            ok_c, msg_c = True, f"已写入 {proj}/INBOX.md 并入队（{entry_title}）"
                     if is_json:
                         self._send_json(200 if ok_c else 400, {"ok": ok_c, "message": msg_c})
                     else:
