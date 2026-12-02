@@ -1935,6 +1935,29 @@ class TestProDashboardV1(unittest.TestCase):
             ):
                 self.assertEqual(inspect_conversation_progress("conv-test"), "DONE")
 
+            # 5. Stalled write_file while RUN_STATE_RUNNING -> NEEDS_INPUT after 20s; run_command at 25s stays RUNNING
+            tlog.write_text(json.dumps({"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "write_file"}]}) + "\n", encoding="utf-8")
+            old_ts = datetime.now(timezone.utc).timestamp() - 25.0
+            os.utime(tlog, (old_ts, old_ts))
+            with (
+                mock.patch("fleet_hub.agy_quota_probe.Path.home", return_value=fake_home),
+                mock.patch("fleet_hub.agy_quota_probe.query_conversation_run_state", return_value="RUN_STATE_RUNNING"),
+            ):
+                self.assertEqual(inspect_conversation_progress("conv-test"), "NEEDS_INPUT")
+
+            tlog.write_text(json.dumps({"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "run_command"}]}) + "\n", encoding="utf-8")
+            os.utime(tlog, (old_ts, old_ts))
+            with (
+                mock.patch("fleet_hub.agy_quota_probe.Path.home", return_value=fake_home),
+                mock.patch("fleet_hub.agy_quota_probe.query_conversation_run_state", return_value="RUN_STATE_RUNNING"),
+            ):
+                self.assertEqual(inspect_conversation_progress("conv-test"), "RUNNING")
+
+            # 6. Sandbox project 'test' and pure HTML guide tasks auto-triage to GREEN
+            from fleet_hub.triage import rule_based_triage
+            self.assertEqual(rule_based_triage("test", "李白介绍", "做一个html页面", "")["zone"], "GREEN")
+            self.assertEqual(rule_based_triage("my-app", "重构鉴权", "refactor auth module", "")["zone"], "YELLOW")
+
 
 if __name__ == "__main__":
     unittest.main()

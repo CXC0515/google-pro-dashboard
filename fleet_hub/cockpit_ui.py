@@ -1357,7 +1357,8 @@ def render_cockpit_page(
 
     privacy_icon = ICONS["eye_off"] if privacy else ICONS["eye"]
     privacy_label = t["btn_privacy_off"] if privacy else t["btn_privacy_on"]
-    total_pending_tickets = len(awaiting) + len(red_pending)
+    needs_input_count = sum(1 for tk in others if str(tk.get("status") or "") == "NEEDS_INPUT")
+    total_pending_tickets = len(awaiting) + len(red_pending) + needs_input_count
     nav_badge_html = f'<span class="nav-badge num">{total_pending_tickets}</span>' if total_pending_tickets else ""
 
     return f"""<!doctype html>

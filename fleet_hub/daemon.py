@@ -10,9 +10,26 @@ import time
 from pathlib import Path
 from typing import Any
 
+import subprocess
+import sys
 from datetime import datetime, timezone
 from .agy_quota_probe import dispatch_task_to_antigravity, inspect_conversation_progress
 from .approval_md import process_markdown_decisions, render_approval_center
+
+
+def _notify_macos_needs_input(title: str, task_id: str) -> None:
+    """Send a single native macOS desktop notification when a dispatched task awaits IDE confirmation."""
+    if sys.platform != "darwin":
+        return
+    safe_title = str(title or task_id).replace("\\", "\\\\").replace('"', '\\"')[:60]
+    script = (
+        f'display notification "任务「{safe_title}」正在 Antigravity 等待权限确认，请点允许后继续" '
+        'with title "Google AI Pro Dashboard" sound name "Glass"'
+    )
+    try:
+        subprocess.run(["osascript", "-e", script], capture_output=True, timeout=2.0, check=False)
+    except (subprocess.SubprocessError, OSError):
+        pass
 from .config import detect_ai_hub, load_secrets
 from .db import FleetDB
 from .sanitizer import parse_inbox_sections, sanitize_gdoc_pointers, verify_task_assets
@@ -121,6 +138,7 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
         if prog == "NEEDS_INPUT" and cur_st != "NEEDS_INPUT":
             db.update_task_fields(tid, status="NEEDS_INPUT")
             db.add_event(tid, "NEEDS_INPUT", f"conversation {conv_id[:8]} awaiting user confirmation")
+            _notify_macos_needs_input(str(rtask.get("title") or tid), tid)
         elif prog == "DONE":
             db.update_task_fields(tid, status="DONE")
             db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle")

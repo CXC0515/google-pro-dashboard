@@ -529,17 +529,22 @@ def query_conversation_run_state(conversation_id: str, timeout: float = 2.5) -> 
     return None
 
 
-def inspect_conversation_progress(conversation_id: str, timeout: float = 2.5) -> str:
+def inspect_conversation_progress(
+    conversation_id: str,
+    timeout: float = 2.5,
+    stall_sec: float = 20.0,
+    cmd_stall_sec: float = 45.0,
+) -> str:
     """Distinguish RUNNING, NEEDS_INPUT (blocked on tool approval), DONE, or UNKNOWN."""
     cid = str(conversation_id or "").strip()
     if not cid:
         return "UNKNOWN"
     run_state = query_conversation_run_state(cid, timeout=timeout)
-    if run_state == "RUN_STATE_RUNNING":
-        return "RUNNING"
-    if run_state != "RUN_STATE_IDLE":
+    if run_state not in ("RUN_STATE_RUNNING", "RUN_STATE_IDLE"):
         return "UNKNOWN"
-    # Check local transcript tail to detect pending tool_calls waiting for user confirmation
+
+    # Inspect local transcript tail to detect pending tool_calls blocked on IDE permission popup
+    # Note: Antigravity keeps runState=RUN_STATE_RUNNING while waiting for user approval!
     tpath = Path.home() / ".gemini" / "antigravity" / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
     try:
         if tpath.exists():
@@ -547,10 +552,17 @@ def inspect_conversation_progress(conversation_id: str, timeout: float = 2.5) ->
             if lines:
                 last = json.loads(lines[-1])
                 if isinstance(last, dict) and last.get("type") == "PLANNER_RESPONSE" and last.get("tool_calls"):
-                    return "NEEDS_INPUT"
+                    if run_state == "RUN_STATE_IDLE":
+                        return "NEEDS_INPUT"
+                    tool_names = [str(tc.get("name") or "") for tc in last.get("tool_calls") or [] if isinstance(tc, dict)]
+                    threshold = cmd_stall_sec if any(n in ("run_command", "run_workflow") for n in tool_names) else stall_sec
+                    age = max(0.0, datetime.now(timezone.utc).timestamp() - tpath.stat().st_mtime)
+                    if age >= threshold:
+                        return "NEEDS_INPUT"
     except (OSError, json.JSONDecodeError, ValueError):
         pass
-    return "DONE"
+
+    return "RUNNING" if run_state == "RUN_STATE_RUNNING" else "DONE"
 
 
 def dispatch_task_to_antigravity(
