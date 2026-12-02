@@ -677,11 +677,11 @@ def dispatch_task_to_antigravity(
     ws_delivery = (Path(repo_path) / ".ai" / "04_DELIVERY") if repo_path and (Path(repo_path) / ".ai").exists() else cloud_delivery
     route_line = f"- 当前实时水位路由建议：{route_note}\n" if route_note else ""
     is_gemini_research = "[executor: gemini-research]" in raw_md.lower()
+    gemini_script = Path(__file__).resolve().parent.parent / "scripts" / "gemini_desktop_ask.py"
     exec_rule = (
-        "1. 本任务明确指定使用 **本机 Gemini 桌面版（`/Applications/Gemini.app`）深度调研执行器**："
-        "请直接使用 `open -a \"Gemini\"` 与 `agent-desktop`（`--app \"Gemini\"`，如 `agent-desktop snapshot --skeleton --app \"Gemini\" -i --compact`）"
-        "在本机已登录的 **Gemini 桌面客户端** 中发起调研并提取结果，**严禁打开或切换到 Google Chrome 浏览器**；"
-        f"完成后将完整 Markdown 报告落盘到 `{ws_delivery}`。\n"
+        "1. 本任务明确指定使用 **本机 Gemini 桌面版（`/Applications/Gemini.app`）0-Token 确定性脚本**："
+        f"请只执行 **1 条命令** 调用 `{gemini_script}`（例如：`python3 \"{gemini_script}\" --deep-research --out \"{ws_delivery}/report.md\" \"<整理后的调研问题>\"`），"
+        "**严禁自行多轮调用 `agent-desktop` 摸索按钮，也严禁打开 Google Chrome**；若脚本返回错误请直接汇报原因。\n"
         if is_gemini_research
         else (
             "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入交付目录 "

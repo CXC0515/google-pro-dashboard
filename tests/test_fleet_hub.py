@@ -2005,6 +2005,18 @@ class TestProDashboardV1(unittest.TestCase):
                 self.assertEqual(reason_dup, "cooldown_active")
                 self.assertEqual(m_wake.call_count, 1)
 
+            # 10. Deterministic 0-token Gemini desktop helper parses AX refs cleanly
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "gemini_desktop_ask",
+                Path(__file__).resolve().parent.parent / "scripts" / "gemini_desktop_ask.py",
+            )
+            assert spec is not None and spec.loader is not None
+            gmod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(gmod)
+            sample_snap = {"data": {"tree": [{"role": "AXTextArea", "name": "问问 Gemini", "ref": "@s1a2b:e45"}]}}
+            self.assertEqual(gmod._find_input_ref(sample_snap), "@s1a2b:e45")
+
 
 if __name__ == "__main__":
     unittest.main()
