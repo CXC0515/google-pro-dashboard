@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -476,29 +478,63 @@ def fetch_powertools_requests(timeout: float = 3.5) -> dict[str, Any] | None:
         return None
 
 
-def _discover_active_project_id(base_url: str, csrf: str, timeout: float = 2.5) -> str:
-    """Return the most recent non-empty workspace projectId from local Antigravity LS."""
-    req = urllib.request.Request(
-        f"{base_url}{CONVERSATION_LIST_RPC_PATH}",
-        data=b'{"pageSize": 10}',
-        headers={
-            "Content-Type": "application/json",
-            "Connect-Protocol-Version": "1",
-            "x-antigravity-csrf-token": csrf,
-        },
-        method="POST",
-    )
-    try:
-        with NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        for conv in data.get("conversations") or []:
-            meta = conv.get("metadata") if isinstance(conv, dict) else None
-            pid = str((meta or {}).get("projectId") or "").strip()
-            if pid and pid != "outside-of-project":
-                return pid
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+def resolve_project_id_for_path(target_path: Path, db_path: Path | None = None) -> str:
+    """Match an Antigravity workspace projectId whose root equals or contains target_path (never hijacks unrelated projects)."""
+    summary_db = db_path or (Path.home() / ".gemini" / "antigravity" / "conversation_summaries.db")
+    if not summary_db.exists():
         return ""
-    return ""
+    candidates: set[Path] = set()
+    try:
+        candidates.add(target_path.expanduser())
+        candidates.add(target_path.expanduser().resolve())
+    except OSError:
+        candidates.add(target_path)
+
+    best_pid = ""
+    best_depth = -1
+    try:
+        conn = sqlite3.connect(f"file:{summary_db}?mode=ro", uri=True, timeout=1.5)
+        try:
+            rows = conn.execute(
+                "SELECT DISTINCT project_id, workspace_uris FROM conversation_summaries "
+                "WHERE project_id IS NOT NULL AND project_id != '' AND project_id != 'outside-of-project' "
+                "ORDER BY last_modified_time DESC LIMIT 100"
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return ""
+
+    for pid, uris_raw in rows:
+        try:
+            uris = json.loads(uris_raw) if isinstance(uris_raw, str) else []
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(uris, list):
+            continue
+        for uri in uris:
+            if not isinstance(uri, str) or not uri.startswith("file://"):
+                continue
+            ws_str = urllib.parse.unquote(urllib.parse.urlparse(uri).path)
+            if not ws_str:
+                continue
+            ws_paths: list[Path] = []
+            try:
+                p_raw = Path(ws_str)
+                ws_paths.append(p_raw)
+                p_res = p_raw.resolve()
+                if p_res != p_raw:
+                    ws_paths.append(p_res)
+            except OSError:
+                continue
+            for ws in ws_paths:
+                for cand in candidates:
+                    if cand == ws or ws in cand.parents:
+                        depth = len(ws.parts)
+                        if depth > best_depth:
+                            best_depth = depth
+                            best_pid = str(pid)
+    return best_pid
 
 
 def query_conversation_run_state(conversation_id: str, timeout: float = 2.5) -> str | None:
@@ -606,6 +642,11 @@ def dispatch_task_to_antigravity(
             "tags": ["fleet-dispatch", project],
             "prompt": [{"text": prompt_text}],
         }
+        matched_pid = resolve_project_id_for_path(ws_delivery) or (
+            resolve_project_id_for_path(Path(repo_path)) if repo_path else ""
+        )
+        if matched_pid:
+            payload["projectId"] = matched_pid
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             f"{base_url}{CONVERSATION_CREATE_RPC_PATH}",

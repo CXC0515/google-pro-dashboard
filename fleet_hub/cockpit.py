@@ -422,7 +422,7 @@ class CockpitServer:
                     raw_en = str(form.get("enabled", "")).strip().lower()
                     nxt = (raw_en in ("1", "true", "on")) if raw_en else (not cur)
                     cockpit.db.set_meta("turbo_low_risk_enabled", "1" if nxt else "0")
-                    msg = "已开启低危任务 Turbo 自动执行" if nxt else "已关闭低危任务 Turbo 自动执行"
+                    msg = "已开启低危自动派单" if nxt else "已关闭低危自动派单"
                     if is_json:
                         self._send_json(200, {"ok": True, "enabled": nxt, "message": msg})
                     else:
@@ -446,7 +446,7 @@ class CockpitServer:
                         cockpit.db.update_task_fields(task_id, zone=new_zone, status=next_st)
                         cockpit.db.add_event(task_id, "ZONE_CHANGED", f"zone={new_zone} status={next_st}")
                         render_approval_center(cockpit.db, cockpit.ai_hub, load_secrets())
-                        z_lbl = {"GREEN": "低危 (Turbo)", "YELLOW": "中危", "RED": "高危 (需前置审批)"}[new_zone]
+                        z_lbl = {"GREEN": "低危 (自动派单)", "YELLOW": "中危", "RED": "高危 (需前置审批)"}[new_zone]
                         ok, msg = True, f"危险级已调整为 {z_lbl}"
                     if is_json:
                         self._send_json(200 if ok else 400, {"ok": ok, "message": msg})

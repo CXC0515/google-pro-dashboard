@@ -1905,7 +1905,7 @@ class TestProDashboardV1(unittest.TestCase):
                 self.assertIn("ticket-red", html_red)
                 self.assertIn("高危开工审批", html_red)
                 self.assertIn("批准并执行", html_red)
-                self.assertIn("低危 Turbo: 开", html_red)
+                self.assertIn("低危自动派单: 开", html_red)
 
                 # 3. Preview delivery HTML works and traversal is rejected
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/delivery/demo/guide.html", timeout=5) as r:
@@ -1973,6 +1973,17 @@ class TestProDashboardV1(unittest.TestCase):
             )
             self.assertIn("/api/focus-antigravity", html_ni)
             self.assertIn("去 Antigravity 确认", html_ni)
+
+            # 8. resolve_project_id_for_path matches parent workspace and ignores unrelated Settings workspace
+            import sqlite3
+            from fleet_hub.agy_quota_probe import resolve_project_id_for_path
+            fake_sum_db = root / "conversation_summaries.db"
+            with sqlite3.connect(fake_sum_db) as sc:
+                sc.execute("CREATE TABLE conversation_summaries (project_id TEXT, workspace_uris TEXT, last_modified_time INTEGER)")
+                sc.execute("INSERT INTO conversation_summaries VALUES (?, ?, ?)", ("pid-settings", json.dumps([f"file://{root}/Settings"]), 200))
+                sc.execute("INSERT INTO conversation_summaries VALUES (?, ?, ?)", ("pid-ai-proj", json.dumps([f"file://{ai_hub}"]), 100))
+            self.assertEqual(resolve_project_id_for_path(ai_hub / "demo" / "04_DELIVERY", db_path=fake_sum_db), "pid-ai-proj")
+            self.assertEqual(resolve_project_id_for_path(root / "unrelated-repo", db_path=fake_sum_db), "")
 
 
 if __name__ == "__main__":

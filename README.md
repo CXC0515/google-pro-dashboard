@@ -63,7 +63,7 @@ This repository serves a zero-dependency **macOS System Monitor × iOS 27 Liquid
 
 ### Native One-Click Dispatch & 3-Tier Risk Governance
 Inside `#approval` (`http://127.0.0.1:7788/#approval`), the cockpit connects directly to the local Antigravity 2.0 `ConversationService` (no T3 Code proxy, no extra API key):
-- **Low Risk (`GREEN` / Turbo)**: Pure docs, interactive HTML, or read-only research written to `04_DELIVERY/`. Toggle **Low-Risk Turbo** ON to auto-dispatch incoming `INBOX.md` tasks with `Flash`.
+- **Low Risk (`GREEN` / Auto-Dispatch)**: Pure docs, interactive HTML, or read-only research written to `04_DELIVERY/`. Toggle **Low-Risk Auto-Dispatch** ON to auto-dispatch incoming `INBOX.md` tasks with `Flash`.
 - **Medium Risk (`YELLOW`)**: Code changes queue in `READY` until you pick `Flash / Pro` and click **Run Now**; completed worktree deliveries surface in the top approval cards for diff review before `git merge --no-ff`.
 - **High Risk (`RED` / Dual Gate)**: Sensitive tasks surface immediately in the top approval cards requiring explicit **Approve & Run** before execution starts.
 - **Direct Preview & Reversible Archive**: Rows with `04_DELIVERY/` artifacts expose a one-click **Preview** button (`/api/delivery/...`), alongside right-aligned **Archive** and a collapsible drawer with **Restore**.

@@ -1210,7 +1210,7 @@ def render_cockpit_page(
         f'<span class="lg-press-wrap"><button type="submit" class="btn ghost turbo-pill{" is-on" if turbo_enabled else ""}" '
         f'title="{html.escape("开启后低危(绿色)任务进单将自动派发 Flash 执行" if not is_en else "Auto-dispatch low-risk GREEN tasks with Flash")}">'
         f'<span class="dot {"ok" if turbo_enabled else "off"}"></span>'
-        f'<span>{html.escape(("低危 Turbo: 开" if turbo_enabled else "低危 Turbo: 关") if not is_en else ("Low-Risk Turbo: ON" if turbo_enabled else "Low-Risk Turbo: OFF"))}</span>'
+        f'<span>{html.escape(("低危自动派单: 开" if turbo_enabled else "低危自动派单: 关") if not is_en else ("Low-Risk Auto-Dispatch: ON" if turbo_enabled else "Low-Risk Auto-Dispatch: OFF"))}</span>'
         f"</button></span></form>"
     )
 
