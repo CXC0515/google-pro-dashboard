@@ -678,8 +678,10 @@ def dispatch_task_to_antigravity(
     route_line = f"- 当前实时水位路由建议：{route_note}\n" if route_note else ""
     is_gemini_research = "[executor: gemini-research]" in raw_md.lower()
     exec_rule = (
-        "1. 本任务明确指定使用 **Gemini 深度调研执行器**：请先读取 `gemini-web-research` Skill，优先用 `agent-desktop` 驱动本机已登录的 `Gemini.app`（或桌面 Chrome 的 `gemini.google.com/app` Deep Research）完成深度调研以复用独立消费者额度，并将完整 Markdown 报告落盘到 "
-        f"`{ws_delivery}`。\n"
+        "1. 本任务明确指定使用 **本机 Gemini 桌面版（`/Applications/Gemini.app`）深度调研执行器**："
+        "请直接使用 `open -a \"Gemini\"` 与 `agent-desktop`（`--app \"Gemini\"`，如 `agent-desktop snapshot --skeleton --app \"Gemini\" -i --compact`）"
+        "在本机已登录的 **Gemini 桌面客户端** 中发起调研并提取结果，**严禁打开或切换到 Google Chrome 浏览器**；"
+        f"完成后将完整 Markdown 报告落盘到 `{ws_delivery}`。\n"
         if is_gemini_research
         else (
             "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入交付目录 "
