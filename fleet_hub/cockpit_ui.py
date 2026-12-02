@@ -658,6 +658,7 @@ def render_cockpit_page(
     powertools: dict[str, Any] | None = None,
     capabilities: dict[str, Any] | None = None,
     delivery_files: dict[str, list[str]] | None = None,
+    task_deliveries: dict[str, str] | None = None,
     turbo_enabled: bool = False,
     msg: str = "",
     ok_flag: str = "",
@@ -1149,14 +1150,15 @@ def render_cockpit_page(
             f'<option value="RED"{" selected" if zone == "RED" else ""}>{html.escape("高" if not is_en else "High")}</option>'
             f"</select>"
         )
+        exact_f = (task_deliveries or {}).get(tid, "")
         proj_deliveries = deliv_map.get(proj) or []
+        chosen_f = exact_f or (proj_deliveries[0] if task_deliveries is None and proj_deliveries else "")
         preview_btn = ""
-        if proj_deliveries:
-            newest_f = proj_deliveries[0]
-            preview_url = f"/api/delivery/{urllib.parse.quote(proj)}/{urllib.parse.quote(newest_f)}"
+        if chosen_f:
+            preview_url = f"/api/delivery/{urllib.parse.quote(proj)}/{urllib.parse.quote(chosen_f)}"
             preview_btn = (
                 f'<span class="lg-press-wrap"><a class="btn ghost dispatch-arch-btn" href="{html.escape(preview_url)}" target="_blank" rel="noreferrer" '
-                f'title="{html.escape(newest_f)}">{html.escape("预览产物" if not is_en else "Preview")} {ICONS["arrow_up_right"]}</a></span>'
+                f'title="{html.escape(chosen_f)}">{html.escape("预览产物" if not is_en else "Preview")} {ICONS["arrow_up_right"]}</a></span>'
             )
         archive_form = (
             f'<form method="POST" action="/api/archive-task" data-async="1" class="dispatch-row-form">'
@@ -1204,6 +1206,24 @@ def render_cockpit_page(
             f"<td class='col-actions'>{action_cell}</td></tr>"
         )
     history_rows = "".join(history_row_list)
+
+    repo_names = [str(r.get("project") or "") for r in repos if r.get("project")]
+    default_proj = "test" if "test" in repo_names else (repo_names[0] if repo_names else "")
+    proj_opts = "".join(
+        f'<option value="{html.escape(rn)}"{" selected" if rn == default_proj else ""}>{html.escape(rn)}</option>'
+        for rn in repo_names
+    )
+    quick_create_html = (
+        f'<section class="card quick-create-card">'
+        f'<form method="POST" action="/api/create-task" data-async="1" class="quick-create-form">'
+        f"{state_inputs}"
+        f'<select name="project" class="dispatch-model-sel" aria-label="{html.escape("目标项目" if not is_en else "Project")}">{proj_opts}</select>'
+        f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接派单（例：做一个 10 分钟专注番茄钟 HTML）" if not is_en else "Describe a task to queue directly into INBOX.md...")}" />'
+        f'{_lg_blue_btn(html.escape("派单" if not is_en else "Queue Task"), sm=True)}'
+        f"</form></section>"
+        if repo_names
+        else ""
+    )
 
     turbo_pill_html = (
         f'<form method="POST" action="/api/toggle-turbo" data-async="1" style="margin:0;">'
@@ -1587,6 +1607,7 @@ def render_cockpit_page(
   <section id="view-approval" class="view" role="tabpanel" aria-labelledby="tab-approval">
     <div class="stack">
       {approvals_html}
+      {quick_create_html}
       <section class="card">
         <div class="card-head">
           <div class="archive-summary-left">

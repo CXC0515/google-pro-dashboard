@@ -1146,6 +1146,31 @@ dialog#settingsModal::backdrop { background: rgba(8, 12, 24, .42); -webkit-backd
   color: var(--danger);
   background: rgba(255, 69, 58, .14);
 }
+.quick-create-card {
+  padding: 12px 16px;
+}
+.quick-create-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.quick-create-input {
+  flex: 1;
+  min-width: 180px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--pill-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.quick-create-input:focus {
+  outline: none;
+  border-color: var(--info);
+}
 .archive-summary::-webkit-details-marker { display: none; }
 .archive-summary::after {
   content: "";

@@ -13,7 +13,11 @@ from typing import Any
 import subprocess
 import sys
 from datetime import datetime, timezone
-from .agy_quota_probe import dispatch_task_to_antigravity, inspect_conversation_progress
+from .agy_quota_probe import (
+    dispatch_task_to_antigravity,
+    extract_delivery_filename_from_transcript,
+    inspect_conversation_progress,
+)
 from .approval_md import process_markdown_decisions, render_approval_center
 
 
@@ -40,23 +44,39 @@ from .triage import check_monthly_harvesters, triage_task
 from .worktree import create_isolated_worktree, resolve_repo_map
 from .cockpit import CockpitServer
 
-AUTO_WAKEUP_HOURS = (8, 13, 18)
+AUTO_WAKEUP_START_HOUR = 7
+AUTO_WAKEUP_END_HOUR = 21
+AUTO_WAKEUP_COOLDOWN_SEC = 4.5 * 3600
 
 
-def check_scheduled_wakeup(db: FleetDB, now: datetime | None = None) -> tuple[bool, str]:
-    """Trigger 5h rolling-pool wakeup once per 08:00 / 13:00 / 18:00 local window."""
+def check_scheduled_wakeup(
+    db: FleetDB,
+    ai_hub: Path | None = None,
+    now: datetime | None = None,
+    routing: dict[str, Any] | None = None,
+) -> tuple[bool, str]:
+    """State-driven 5h wakeup: during 07:00-21:59, poke whenever 5h pool is 100% idle (4.5h cooldown)."""
     cur = now or datetime.now()
-    if cur.hour not in AUTO_WAKEUP_HOURS:
+    if cur.hour < AUTO_WAKEUP_START_HOUR or cur.hour > AUTO_WAKEUP_END_HOUR:
         return False, "outside_window"
-    slot_key = cur.strftime("%Y-%m-%d-%H")
-    if db.get_meta("last_auto_wakeup_slot", "") == slot_key:
-        return False, "already_triggered"
+    last_ts = float(db.get_meta("last_auto_wakeup_ts", "0") or 0.0)
+    cur_ts = cur.timestamp()
+    if last_ts > 0 and (cur_ts - last_ts) < AUTO_WAKEUP_COOLDOWN_SEC:
+        return False, "cooldown_active"
     if resolve_tool_bin("antigravity-usage") is None:
         return False, "wakeup_cli_absent"
+    r_info = routing
+    if r_info is None and ai_hub is not None:
+        try:
+            r_info = collect_cockpit_snapshot(db, ai_hub).get("routing")
+        except Exception:  # noqa: BLE001
+            r_info = None
+    if isinstance(r_info, dict) and not r_info.get("wakeup_recommended"):
+        return False, "pool_already_active"
     ok, msg = run_wakeup_trigger()
     if ok:
-        db.set_meta("last_auto_wakeup_slot", slot_key)
-        db.add_event("daemon", "AUTO_WAKEUP", f"slot={slot_key} {msg}")
+        db.set_meta("last_auto_wakeup_ts", str(int(cur_ts)))
+        db.add_event("daemon", "AUTO_WAKEUP", f"state_driven {cur.strftime('%H:%M')} {msg}")
     return ok, msg
 
 
@@ -105,7 +125,10 @@ def sync_dispatched_conversations(db: FleetDB) -> int:
             updated_count += 1
         elif prog == "DONE":
             db.update_task_fields(tid, status="DONE")
-            db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle")
+            fname = extract_delivery_filename_from_transcript(conv_id)
+            if fname:
+                db.set_meta(f"task_delivery:{tid}", fname)
+            db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle" + (f" file={fname}" if fname else ""))
             updated_count += 1
         elif prog == "RUNNING" and cur_st == "NEEDS_INPUT":
             db.update_task_fields(tid, status="RUNNING")
@@ -185,9 +208,9 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
                     db.update_task_fields(existing["task_id"], status="READY", cost_summary=f"assets_ready · {asset_msg}")
                     db.add_event(existing["task_id"], "ASSETS_READY", asset_msg)
 
-    # 3.5. Sync RUNNING / NEEDS_INPUT dispatched Antigravity conversations & scheduled 5h wakeup
+    # 3.5. Sync RUNNING / NEEDS_INPUT dispatched Antigravity conversations & state-driven 5h wakeup
     sync_dispatched_conversations(db)
-    check_scheduled_wakeup(db)
+    check_scheduled_wakeup(db, ai_hub=ai_hub)
 
     # 4. Check monthly quota harvesters (22nd / 24th)
     harvester_alerts = check_monthly_harvesters(db, secrets)

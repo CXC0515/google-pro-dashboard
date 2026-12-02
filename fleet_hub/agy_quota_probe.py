@@ -601,21 +601,55 @@ def inspect_conversation_progress(
     return "RUNNING" if run_state == "RUN_STATE_RUNNING" else "DONE"
 
 
+def extract_delivery_filename_from_transcript(conversation_id: str) -> str:
+    """Extract the exact 04_DELIVERY filename written by a dispatched conversation."""
+    cid = str(conversation_id or "").strip()
+    if not cid:
+        return ""
+    tpath = Path.home() / ".gemini" / "antigravity" / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+    if not tpath.exists():
+        return ""
+    try:
+        lines = [ln for ln in tpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+    except OSError:
+        return ""
+    for ln in reversed(lines):
+        try:
+            obj = json.loads(ln)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        for tc in obj.get("tool_calls") or []:
+            if not isinstance(tc, dict) or tc.get("name") not in ("write_file", "edit_file"):
+                continue
+            args = tc.get("args") or {}
+            raw_path = str(args.get("Path") or args.get("path") or "").strip()
+            if "/04_DELIVERY/" in raw_path.replace("\\", "/"):
+                fname = Path(raw_path).name
+                if fname and not fname.startswith("."):
+                    return fname
+    return ""
+
+
 def resolve_auto_dispatch_model(
     routing: dict[str, Any] | None,
     *,
     zone: str = "YELLOW",
 ) -> tuple[str, str]:
-    """Pick optimal CreateConversation model tier + concise routing note from live water-level verdict."""
+    """Pick optimal CreateConversation model ID/tier + routing note from live water-level verdict."""
     z = str(zone or "YELLOW").upper()
     if z == "GREEN":
         return "flash", "低危任务自动选用 Flash 省池"
     if isinstance(routing, dict):
         mode = str(routing.get("mode") or "")
-        rec = str(routing.get("recommended_coding_model") or "")
+        rec = str(routing.get("recommended_coding_model") or "").strip()
         headline = str(routing.get("headline") or "").strip()
         if mode == "conserve_weekly" or "flash" in rec.lower():
             return "flash", headline or "双池偏紧，自动降级 Flash"
+        if "claude" in rec.lower():
+            model_id = rec.split("/", 1)[-1] if "/" in rec else rec
+            return model_id, headline or f"自动切入 {model_id}（保护 Gemini 周池）"
         return "pro", headline or "水位健康，自动选用 Pro 主力"
     return "flash", "默认选用 Flash"
 
@@ -633,7 +667,7 @@ def dispatch_task_to_antigravity(
     if raw_model == "auto":
         use_model, route_note = resolve_auto_dispatch_model(routing, zone=str(task.get("zone") or "YELLOW"))
     else:
-        use_model = raw_model if raw_model in ("flash", "pro", "flash_lite") else "flash"
+        use_model = raw_model if raw_model in ("flash", "pro", "flash_lite", "claude-opus-5-5", "claude-sonnet-5-5") else "flash"
     task_id = str(task.get("task_id") or "").strip()
     project = str(task.get("project") or "default").strip()
     title = str(task.get("title") or task_id).strip()
@@ -662,44 +696,52 @@ def dispatch_task_to_antigravity(
         return False, "未检测到运行中的 Antigravity，请先打开 Antigravity 2.0", {}
 
     last_err = ""
+    matched_pid = resolve_project_id_for_path(ws_delivery) or (
+        resolve_project_id_for_path(Path(repo_path)) if repo_path else ""
+    )
+    model_attempts = [use_model] if use_model in ("flash", "pro", "flash_lite") else [use_model, "pro"]
     for base_url, csrf, _ver in endpoints:
-        payload: dict[str, Any] = {
-            "title": f"[Fleet] {project}: {title}"[:96],
-            "model": use_model,
-            "tags": ["fleet-dispatch", project],
-            "prompt": [{"text": prompt_text}],
-        }
-        matched_pid = resolve_project_id_for_path(ws_delivery) or (
-            resolve_project_id_for_path(Path(repo_path)) if repo_path else ""
-        )
-        if matched_pid:
-            payload["projectId"] = matched_pid
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(
-            f"{base_url}{CONVERSATION_CREATE_RPC_PATH}",
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Connect-Protocol-Version": "1",
-                "x-antigravity-csrf-token": csrf,
-            },
-            method="POST",
-        )
-        try:
-            with NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            conv = data.get("conversation") if isinstance(data, dict) else None
-            conv_id = ""
-            if isinstance(conv, dict):
-                conv_id = str(conv.get("id") or conv.get("conversationId") or "").strip()
-            short_id = conv_id[:8] if conv_id else "live"
-            return (
-                True,
-                f"已派发到 Antigravity（{use_model}，会话 {short_id}），可在 Antigravity 侧边栏查看进度",
-                {"conversation_id": conv_id, "model": use_model},
+        for try_model in model_attempts:
+            payload: dict[str, Any] = {
+                "title": f"[Fleet] {project}: {title}"[:96],
+                "model": try_model,
+                "tags": ["fleet-dispatch", project],
+                "prompt": [{"text": prompt_text}],
+            }
+            if matched_pid:
+                payload["projectId"] = matched_pid
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            req = urllib.request.Request(
+                f"{base_url}{CONVERSATION_CREATE_RPC_PATH}",
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Connect-Protocol-Version": "1",
+                    "x-antigravity-csrf-token": csrf,
+                },
+                method="POST",
             )
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-            last_err = str(exc)
+            try:
+                with NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                conv = data.get("conversation") if isinstance(data, dict) else None
+                conv_id = ""
+                if isinstance(conv, dict):
+                    conv_id = str(conv.get("id") or conv.get("conversationId") or "").strip()
+                short_id = conv_id[:8] if conv_id else "live"
+                return (
+                    True,
+                    f"已派发到 Antigravity（{try_model}，会话 {short_id}），可在 Antigravity 侧边栏查看进度",
+                    {"conversation_id": conv_id, "model": try_model},
+                )
+            except urllib.error.HTTPError as exc:
+                last_err = str(exc)
+                if exc.code == 400 and try_model != "pro":
+                    continue
+                break
+            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+                last_err = str(exc)
+                break
 
     return False, f"派发到 Antigravity 失败: {last_err or '连接超时'}", {}
 

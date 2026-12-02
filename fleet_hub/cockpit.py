@@ -28,7 +28,8 @@ _DELIVERY_MIMES: dict[str, str] = {
     ".pdf": "application/pdf",
 }
 
-from .agy_quota_probe import dispatch_task_to_antigravity
+from datetime import datetime, timedelta, timezone
+from .agy_quota_probe import dispatch_task_to_antigravity, extract_delivery_filename_from_transcript
 from .approval_md import render_approval_center
 from .bridges import GITHUB_REPO_URL, check_github_starred, run_wakeup_trigger, star_github_repo
 from .cockpit_ui import render_cockpit_page
@@ -154,6 +155,7 @@ class CockpitServer:
                     "/api/set-task-zone",
                     "/api/toggle-turbo",
                     "/api/focus-antigravity",
+                    "/api/create-task",
                     "/api/refresh-telemetry",
                     "/api/settings",
                     "/api/notify-test",
@@ -323,6 +325,7 @@ class CockpitServer:
                     "/api/unarchive-task",
                     "/api/set-task-zone",
                     "/api/toggle-turbo",
+                    "/api/create-task",
                     "/api/self-update",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
@@ -403,6 +406,34 @@ class CockpitServer:
                     return
 
                 task_id = str(form.get("task_id", "")).strip()
+                if parsed.path == "/api/create-task":
+                    repo_map = resolve_repo_map(cockpit.ai_hub)
+                    proj = str(form.get("project", "")).strip()
+                    title = str(form.get("title", "")).strip()
+                    body_txt = str(form.get("body", "")).strip()
+                    if not title:
+                        ok_c, msg_c = False, "请先输入任务标题或需求"
+                    elif proj not in repo_map:
+                        ok_c, msg_c = False, f"未登记的项目: {proj}"
+                    else:
+                        inbox_path = cockpit.ai_hub / proj / "INBOX.md"
+                        inbox_path.parent.mkdir(parents=True, exist_ok=True)
+                        bjt_today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+                        entry_title = title.splitlines()[0].strip()[:80]
+                        entry_body = body_txt or title
+                        section = f"\n## [{bjt_today}] {entry_title}\n{entry_body}\n"
+                        with inbox_path.open("a", encoding="utf-8") as fh:
+                            fh.write(section)
+                        from .daemon import scan_once
+
+                        scan_once(cockpit.db, cockpit.ai_hub)
+                        ok_c, msg_c = True, f"已写入 {proj}/INBOX.md 并入队（{entry_title}）"
+                    if is_json:
+                        self._send_json(200 if ok_c else 400, {"ok": ok_c, "message": msg_c})
+                    else:
+                        self._redirect(_home_redirect_url("1" if ok_c else "0", msg_c))
+                    return
+
                 if parsed.path == "/api/focus-antigravity":
                     ok_f, msg_f = False, "仅 macOS 支持一键唤起 Antigravity 窗口"
                     if sys.platform == "darwin":
@@ -608,6 +639,26 @@ class CockpitServer:
         except OSError:
             pass
         turbo_enabled = self.db.get_meta("turbo_low_risk_enabled", "0") == "1"
+        task_deliveries: dict[str, str] = {}
+        ev_cache: list[dict[str, Any]] | None = None
+        for tk in others:
+            tid = str(tk.get("task_id") or "")
+            proj = str(tk.get("project") or "")
+            fname = self.db.get_meta(f"task_delivery:{tid}", "")
+            if not fname and str(tk.get("status") or "") in ("DONE", "MERGED"):
+                if ev_cache is None:
+                    ev_cache = self.db.recent_events(limit=80)
+                for ev in ev_cache:
+                    if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
+                        detail = str(ev.get("detail") or "")
+                        if "conversation_id=" in detail:
+                            cid = detail.split("conversation_id=", 1)[1].split()[0].strip()
+                            fname = extract_delivery_filename_from_transcript(cid)
+                            if fname:
+                                self.db.set_meta(f"task_delivery:{tid}", fname)
+                            break
+            if fname and (self.ai_hub / proj / "04_DELIVERY" / fname).is_file():
+                task_deliveries[tid] = fname
         return render_cockpit_page(
             runtime=runtime,
             csrf_token=csrf_token,
@@ -622,6 +673,7 @@ class CockpitServer:
             capabilities=snap.get("capabilities"),
             repos=repos,
             delivery_files=delivery_files,
+            task_deliveries=task_deliveries,
             turbo_enabled=turbo_enabled,
             msg=msg,
             ok_flag=ok_flag,

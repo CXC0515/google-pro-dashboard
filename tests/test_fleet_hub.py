@@ -1985,24 +1985,24 @@ class TestProDashboardV1(unittest.TestCase):
             self.assertEqual(resolve_project_id_for_path(ai_hub / "demo" / "04_DELIVERY", db_path=fake_sum_db), "pid-ai-proj")
             self.assertEqual(resolve_project_id_for_path(root / "unrelated-repo", db_path=fake_sum_db), "")
 
-            # 9. Auto model dispatch resolves by live water-level routing & scheduled wakeup deduplicates per slot
+            # 9. Auto model dispatch resolves Claude 5.5 directly & state-driven wakeup respects 4.5h cooldown
             from fleet_hub.agy_quota_probe import resolve_auto_dispatch_model
             from fleet_hub.daemon import check_scheduled_wakeup
             self.assertEqual(resolve_auto_dispatch_model({"mode": "conserve_weekly"}, zone="YELLOW")[0], "flash")
-            self.assertEqual(resolve_auto_dispatch_model({"mode": "5h_harvest", "recommended_coding_model": "antigravity/claude-opus-5-5"}, zone="YELLOW")[0], "pro")
+            self.assertEqual(resolve_auto_dispatch_model({"mode": "5h_harvest", "recommended_coding_model": "antigravity/claude-opus-5-5"}, zone="YELLOW")[0], "claude-opus-5-5")
             self.assertEqual(resolve_auto_dispatch_model({"mode": "balanced"}, zone="GREEN")[0], "flash")
             with (
                 mock.patch("fleet_hub.daemon.resolve_tool_bin", return_value=Path("/usr/local/bin/antigravity-usage")),
                 mock.patch("fleet_hub.daemon.run_wakeup_trigger", return_value=(True, "woke")) as m_wake,
             ):
-                ok_out, reason_out = check_scheduled_wakeup(db, now=datetime(2026, 12, 3, 10, 5))
+                ok_out, reason_out = check_scheduled_wakeup(db, now=datetime(2026, 12, 3, 23, 5), routing={"wakeup_recommended": True})
                 self.assertFalse(ok_out)
                 self.assertEqual(reason_out, "outside_window")
-                ok_hit, _ = check_scheduled_wakeup(db, now=datetime(2026, 12, 3, 8, 2))
+                ok_hit, _ = check_scheduled_wakeup(db, now=datetime(2026, 12, 3, 9, 15), routing={"wakeup_recommended": True})
                 self.assertTrue(ok_hit)
-                ok_dup, reason_dup = check_scheduled_wakeup(db, now=datetime(2026, 12, 3, 8, 10))
+                ok_dup, reason_dup = check_scheduled_wakeup(db, now=datetime(2026, 12, 3, 10, 15), routing={"wakeup_recommended": True})
                 self.assertFalse(ok_dup)
-                self.assertEqual(reason_dup, "already_triggered")
+                self.assertEqual(reason_dup, "cooldown_active")
                 self.assertEqual(m_wake.call_count, 1)
 
 
