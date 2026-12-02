@@ -465,8 +465,19 @@ class CockpitServer:
                         ok, msg = False, f"当前状态 ({task.get('status')}) 不可重复派发"
                         extra_meta = {}
                     else:
-                        req_model = str(form.get("model") or "flash").strip().lower()
-                        ok, msg, extra_meta = dispatch_task_to_antigravity(task, cockpit.ai_hub, model=req_model)
+                        req_model = str(form.get("model") or "auto").strip().lower()
+                        routing_ctx = None
+                        if req_model == "auto":
+                            try:
+                                routing_ctx = collect_cockpit_snapshot(cockpit.db, cockpit.ai_hub).get("routing")
+                            except Exception:  # noqa: BLE001
+                                routing_ctx = None
+                        ok, msg, extra_meta = dispatch_task_to_antigravity(
+                            task,
+                            cockpit.ai_hub,
+                            model=req_model,
+                            routing=routing_ctx,
+                        )
                         if ok:
                             conv_id = str(extra_meta.get("conversation_id") or "")
                             use_m = str(extra_meta.get("model") or req_model)

@@ -1065,6 +1065,7 @@ def render_cockpit_page(
                   <input type="hidden" name="task_id" value="{html.escape(rtid)}" />
                   <input type="hidden" name="approve_red" value="1" />
                   <select name="model" class="dispatch-model-sel" aria-label="{html.escape('模型档位' if not is_en else 'Model tier')}">
+                    <option value="auto">Auto</option>
                     <option value="pro">Pro</option>
                     <option value="flash">Flash</option>
                   </select>
@@ -1172,6 +1173,7 @@ def render_cockpit_page(
                 f"{state_inputs}"
                 f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
                 f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
+                f'<option value="auto">Auto</option>'
                 f'<option value="flash">Flash</option>'
                 f'<option value="pro">Pro</option></select>'
                 f"{run_glass_btn}"

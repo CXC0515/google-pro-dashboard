@@ -601,14 +601,39 @@ def inspect_conversation_progress(
     return "RUNNING" if run_state == "RUN_STATE_RUNNING" else "DONE"
 
 
+def resolve_auto_dispatch_model(
+    routing: dict[str, Any] | None,
+    *,
+    zone: str = "YELLOW",
+) -> tuple[str, str]:
+    """Pick optimal CreateConversation model tier + concise routing note from live water-level verdict."""
+    z = str(zone or "YELLOW").upper()
+    if z == "GREEN":
+        return "flash", "低危任务自动选用 Flash 省池"
+    if isinstance(routing, dict):
+        mode = str(routing.get("mode") or "")
+        rec = str(routing.get("recommended_coding_model") or "")
+        headline = str(routing.get("headline") or "").strip()
+        if mode == "conserve_weekly" or "flash" in rec.lower():
+            return "flash", headline or "双池偏紧，自动降级 Flash"
+        return "pro", headline or "水位健康，自动选用 Pro 主力"
+    return "flash", "默认选用 Flash"
+
+
 def dispatch_task_to_antigravity(
     task: dict[str, Any],
     ai_hub: Path,
-    model: str = "flash",
+    model: str = "auto",
     timeout: float = 6.0,
+    routing: dict[str, Any] | None = None,
 ) -> tuple[bool, str, dict[str, Any]]:
     """Create a native Antigravity conversation to execute a READY INBOX task."""
-    use_model = model if model in ("flash", "pro", "flash_lite") else "flash"
+    raw_model = str(model or "auto").strip().lower()
+    route_note = ""
+    if raw_model == "auto":
+        use_model, route_note = resolve_auto_dispatch_model(routing, zone=str(task.get("zone") or "YELLOW"))
+    else:
+        use_model = raw_model if raw_model in ("flash", "pro", "flash_lite") else "flash"
     task_id = str(task.get("task_id") or "").strip()
     project = str(task.get("project") or "default").strip()
     title = str(task.get("title") or task_id).strip()
@@ -616,12 +641,14 @@ def dispatch_task_to_antigravity(
     raw_md = str(task.get("raw_markdown") or "").strip()
     cloud_delivery = ai_hub / project / "04_DELIVERY"
     ws_delivery = (Path(repo_path) / ".ai" / "04_DELIVERY") if repo_path and (Path(repo_path) / ".ai").exists() else cloud_delivery
+    route_line = f"- 当前实时水位路由建议：{route_note}\n" if route_note else ""
 
     prompt_text = (
         f"请执行来自 Google Drive INBOX 的任务（task_id: {task_id}）。\n"
         f"- 项目名：{project}\n"
         f"- 本地仓库路径：{repo_path or '无代码仓库'}\n"
-        f"- 交付目录：{ws_delivery}\n\n"
+        f"- 交付目录：{ws_delivery}\n"
+        f"{route_line}\n"
         f"### 任务需求\n{raw_md}\n\n"
         "### 执行与交付规范\n"
         "1. 若本任务是纯内容、文档或独立 HTML 成品（不需要修改代码仓库），请直接将成品写入交付目录 "
