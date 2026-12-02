@@ -40,6 +40,48 @@ from .worktree import create_isolated_worktree, resolve_repo_map
 from .cockpit import CockpitServer
 
 
+def sync_dispatched_conversations(db: FleetDB) -> int:
+    """Lightweight poll of RUNNING / NEEDS_INPUT tasks so IDE permission popups alert within 8s."""
+    active_dispatched = db.list_tasks(status="RUNNING", limit=20) + db.list_tasks(status="NEEDS_INPUT", limit=20)
+    if not active_dispatched:
+        return 0
+    events_cache = db.recent_events(limit=60)
+    updated_count = 0
+    for rtask in active_dispatched:
+        tid = str(rtask.get("task_id") or "")
+        cur_st = str(rtask.get("status") or "")
+        updated_raw = str(rtask.get("updated_at") or "")
+        try:
+            age_sec = (datetime.now(timezone.utc) - datetime.fromisoformat(updated_raw.replace("Z", "+00:00"))).total_seconds()
+        except ValueError:
+            age_sec = 999.0
+        if cur_st == "RUNNING" and age_sec < 6.0:
+            continue
+        conv_id = ""
+        for ev in events_cache:
+            if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
+                detail = str(ev.get("detail") or "")
+                if "conversation_id=" in detail:
+                    conv_id = detail.split("conversation_id=", 1)[1].split()[0].strip()
+                    break
+        if not conv_id:
+            continue
+        prog = inspect_conversation_progress(conv_id)
+        if prog == "NEEDS_INPUT" and cur_st != "NEEDS_INPUT":
+            db.update_task_fields(tid, status="NEEDS_INPUT")
+            db.add_event(tid, "NEEDS_INPUT", f"conversation {conv_id[:8]} awaiting user confirmation")
+            _notify_macos_needs_input(str(rtask.get("title") or tid), tid)
+            updated_count += 1
+        elif prog == "DONE":
+            db.update_task_fields(tid, status="DONE")
+            db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle")
+            updated_count += 1
+        elif prog == "RUNNING" and cur_st == "NEEDS_INPUT":
+            db.update_task_fields(tid, status="RUNNING")
+            updated_count += 1
+    return updated_count
+
+
 def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
     """Run one deterministic scan across AI-Projects with 0 LLM tokens unless Paid API key is set."""
     secrets = load_secrets()
@@ -112,38 +154,8 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
                     db.update_task_fields(existing["task_id"], status="READY", cost_summary=f"assets_ready · {asset_msg}")
                     db.add_event(existing["task_id"], "ASSETS_READY", asset_msg)
 
-    # 3.5. Sync RUNNING / NEEDS_INPUT dispatched Antigravity conversations -> NEEDS_INPUT / DONE
-    active_dispatched = db.list_tasks(status="RUNNING", limit=20) + db.list_tasks(status="NEEDS_INPUT", limit=20)
-    events_cache = db.recent_events(limit=60) if active_dispatched else []
-    for rtask in active_dispatched:
-        tid = str(rtask.get("task_id") or "")
-        cur_st = str(rtask.get("status") or "")
-        updated_raw = str(rtask.get("updated_at") or "")
-        try:
-            age_sec = (datetime.now(timezone.utc) - datetime.fromisoformat(updated_raw.replace("Z", "+00:00"))).total_seconds()
-        except ValueError:
-            age_sec = 999.0
-        if cur_st == "RUNNING" and age_sec < 15.0:
-            continue
-        conv_id = ""
-        for ev in events_cache:
-            if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
-                detail = str(ev.get("detail") or "")
-                if "conversation_id=" in detail:
-                    conv_id = detail.split("conversation_id=", 1)[1].split()[0].strip()
-                    break
-        if not conv_id:
-            continue
-        prog = inspect_conversation_progress(conv_id)
-        if prog == "NEEDS_INPUT" and cur_st != "NEEDS_INPUT":
-            db.update_task_fields(tid, status="NEEDS_INPUT")
-            db.add_event(tid, "NEEDS_INPUT", f"conversation {conv_id[:8]} awaiting user confirmation")
-            _notify_macos_needs_input(str(rtask.get("title") or tid), tid)
-        elif prog == "DONE":
-            db.update_task_fields(tid, status="DONE")
-            db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle")
-        elif prog == "RUNNING" and cur_st == "NEEDS_INPUT":
-            db.update_task_fields(tid, status="RUNNING")
+    # 3.5. Sync RUNNING / NEEDS_INPUT dispatched Antigravity conversations
+    sync_dispatched_conversations(db)
 
     # 4. Check monthly quota harvesters (22nd / 24th)
     harvester_alerts = check_monthly_harvesters(db, secrets)
@@ -284,6 +296,11 @@ def run_daemon() -> None:
                 except Exception as exc:  # noqa: BLE001
                     db.add_event("daemon", "SCAN_ERROR", str(exc))
                 last_scan_ts = now
+            else:
+                try:
+                    sync_dispatched_conversations(db)
+                except Exception as exc:  # noqa: BLE001
+                    db.add_event("daemon", "SYNC_ERROR", str(exc))
 
             # Pre-warm live telemetry cache in background every 150s so web/bot /api/state stays <15ms
             if now - last_warm_ts >= 150.0:

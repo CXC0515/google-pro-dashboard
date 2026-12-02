@@ -532,8 +532,8 @@ def query_conversation_run_state(conversation_id: str, timeout: float = 2.5) -> 
 def inspect_conversation_progress(
     conversation_id: str,
     timeout: float = 2.5,
-    stall_sec: float = 20.0,
-    cmd_stall_sec: float = 45.0,
+    stall_sec: float = 6.0,
+    cmd_stall_sec: float = 35.0,
 ) -> str:
     """Distinguish RUNNING, NEEDS_INPUT (blocked on tool approval), DONE, or UNKNOWN."""
     cid = str(conversation_id or "").strip()
@@ -606,9 +606,6 @@ def dispatch_task_to_antigravity(
             "tags": ["fleet-dispatch", project],
             "prompt": [{"text": prompt_text}],
         }
-        active_pid = _discover_active_project_id(base_url, csrf)
-        if active_pid:
-            payload["projectId"] = active_pid
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             f"{base_url}{CONVERSATION_CREATE_RPC_PATH}",

@@ -1180,6 +1180,16 @@ def render_cockpit_page(
                 f"{archive_form}"
                 f"</div>"
             )
+        elif st == "NEEDS_INPUT":
+            focus_btn = _lg_blue_btn(html.escape("去 Antigravity 确认" if not is_en else "Open Antigravity"), sm=True)
+            action_cell = (
+                f'<div class="dispatch-cell-actions">'
+                f'<form method="POST" action="/api/focus-antigravity" data-async="1" class="dispatch-row-form">'
+                f"{state_inputs}{focus_btn}</form>"
+                f"{preview_btn}"
+                f"{archive_form}"
+                f"</div>"
+            )
         else:
             action_cell = f'<div class="dispatch-cell-actions">{preview_btn}{archive_form}</div>'
         history_row_list.append(

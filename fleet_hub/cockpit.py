@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -151,6 +153,7 @@ class CockpitServer:
                     "/api/unarchive-task",
                     "/api/set-task-zone",
                     "/api/toggle-turbo",
+                    "/api/focus-antigravity",
                     "/api/refresh-telemetry",
                     "/api/settings",
                     "/api/notify-test",
@@ -400,6 +403,20 @@ class CockpitServer:
                     return
 
                 task_id = str(form.get("task_id", "")).strip()
+                if parsed.path == "/api/focus-antigravity":
+                    ok_f, msg_f = False, "仅 macOS 支持一键唤起 Antigravity 窗口"
+                    if sys.platform == "darwin":
+                        try:
+                            subprocess.run(["open", "-a", "Antigravity"], capture_output=True, timeout=3.0, check=False)
+                            ok_f, msg_f = True, "已将 Antigravity 窗口拉到前台，请在侧边栏确认权限"
+                        except (subprocess.SubprocessError, OSError) as exc:
+                            ok_f, msg_f = False, f"唤起 Antigravity 失败: {exc}"
+                    if is_json:
+                        self._send_json(200 if ok_f else 400, {"ok": ok_f, "message": msg_f})
+                    else:
+                        self._redirect(_home_redirect_url("1" if ok_f else "0", msg_f))
+                    return
+
                 if parsed.path == "/api/toggle-turbo":
                     cur = cockpit.db.get_meta("turbo_low_risk_enabled", "0") == "1"
                     raw_en = str(form.get("enabled", "")).strip().lower()

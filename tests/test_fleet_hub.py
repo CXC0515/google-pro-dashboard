@@ -1935,9 +1935,9 @@ class TestProDashboardV1(unittest.TestCase):
             ):
                 self.assertEqual(inspect_conversation_progress("conv-test"), "DONE")
 
-            # 5. Stalled write_file while RUN_STATE_RUNNING -> NEEDS_INPUT after 20s; run_command at 25s stays RUNNING
+            # 5. Stalled write_file while RUN_STATE_RUNNING -> NEEDS_INPUT after 6s; run_command at 10s stays RUNNING
             tlog.write_text(json.dumps({"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "write_file"}]}) + "\n", encoding="utf-8")
-            old_ts = datetime.now(timezone.utc).timestamp() - 25.0
+            old_ts = datetime.now(timezone.utc).timestamp() - 10.0
             os.utime(tlog, (old_ts, old_ts))
             with (
                 mock.patch("fleet_hub.agy_quota_probe.Path.home", return_value=fake_home),
@@ -1957,6 +1957,22 @@ class TestProDashboardV1(unittest.TestCase):
             from fleet_hub.triage import rule_based_triage
             self.assertEqual(rule_based_triage("test", "李白介绍", "做一个html页面", "")["zone"], "GREEN")
             self.assertEqual(rule_based_triage("my-app", "重构鉴权", "refactor auth module", "")["zone"], "YELLOW")
+
+            # 7. NEEDS_INPUT renders one-click Focus Antigravity button
+            db.update_task_fields("demo-20261202-risk0001", status="NEEDS_INPUT")
+            html_ni = render_cockpit_page(
+                runtime=RuntimeSecrets(),
+                csrf_token="csrf-ni",
+                awaiting=[],
+                others=db.list_tasks(limit=10),
+                pools=[],
+                advisor=[],
+                bridges=[],
+                repos=[],
+                lang="zh",
+            )
+            self.assertIn("/api/focus-antigravity", html_ni)
+            self.assertIn("去 Antigravity 确认", html_ni)
 
 
 if __name__ == "__main__":
