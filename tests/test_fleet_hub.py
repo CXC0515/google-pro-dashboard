@@ -2014,8 +2014,12 @@ class TestProDashboardV1(unittest.TestCase):
             assert spec is not None and spec.loader is not None
             gmod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(gmod)
-            sample_snap = {"data": {"tree": [{"role": "textfield", "name": "问问 Gemini", "ref_id": "@s1a2b:e45"}]}}
+            sample_snap = {"data": {"tree": [
+                {"role": "textfield", "name": "问问 Gemini", "ref_id": "@s1a2b:e45"},
+                {"role": "button", "name": "复制回答", "ref_id": "@s1a2b:e88"},
+            ]}}
             self.assertEqual(gmod._find_input_ref(sample_snap), "@s1a2b:e45")
+            self.assertEqual(gmod._find_copy_refs_in_snapshot(sample_snap), ["@s1a2b:e88"])
 
 
 if __name__ == "__main__":

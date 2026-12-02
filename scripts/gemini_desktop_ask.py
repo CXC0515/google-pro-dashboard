@@ -105,6 +105,26 @@ def _find_input_ref(snapshot_data: Any) -> str:
     return fallback
 
 
+def _find_copy_refs_in_snapshot(snapshot_data: Any) -> list[str]:
+    refs: list[str] = []
+    for node in _walk_nodes(snapshot_data):
+        role = str(node.get("role") or "").lower()
+        if "button" not in role:
+            continue
+        ref = _node_ref(node)
+        if not ref or ref in refs:
+            continue
+        txt = _node_text(node).lower()
+        if any(k in txt for k in ("复制", "copy")):
+            refs.append(ref)
+    return refs
+
+
+def _has_visible_window(app: str) -> bool:
+    ok_w, data_w, _ = _run_ad(["list-windows", "--app", app], timeout=5.0)
+    return bool(ok_w and _walk_nodes(data_w))
+
+
 def _pbpaste() -> str:
     try:
         proc = subprocess.run(["pbpaste"], capture_output=True, text=True, timeout=4.0)
@@ -161,6 +181,8 @@ def ask_gemini_desktop(
     if not input_ref:
         return {"ok": False, "error": f"Prompt input field not found in {app}.app"}
 
+    initial_copy_count = len(_find_button_refs(app, _COPY_LABELS))
+
     ok_set, _, err_set = _run_ad(["set-value", input_ref, prompt], timeout=10.0)
     if not ok_set:
         return {"ok": False, "error": f"Failed to set prompt value: {err_set}"}
@@ -173,17 +195,43 @@ def ask_gemini_desktop(
         _run_ad(["press", "Return"], timeout=6.0)
 
     # Pure-Python deterministic wait loop (0 LLM tokens!)
-    time.sleep(3.0)
+    # Phase 1: wait up to 10s for generation to start (Stop button) or finish fast (new Copy button)
+    start_deadline = time.time() + 10.0
+    while time.time() < start_deadline:
+        if _find_button_refs(app, _STOP_LABELS):
+            break
+        if len(_find_button_refs(app, _COPY_LABELS)) > initial_copy_count:
+            break
+        time.sleep(1.0)
+
+    # Phase 2: wait until Stop button disappears (ignore transient window-hidden states)
     deadline = t0 + max(15.0, float(timeout_sec))
     while time.time() < deadline:
-        if not _find_button_refs(app, _STOP_LABELS):
-            break
-        time.sleep(max(2.0, float(poll_sec)))
+        if _find_button_refs(app, _STOP_LABELS):
+            time.sleep(max(2.0, float(poll_sec)))
+            continue
+        if not _has_visible_window(app):
+            time.sleep(max(2.0, float(poll_sec)))
+            continue
+        break
     else:
         return {"ok": False, "error": f"Timed out after {timeout_sec:.0f}s waiting for {app}.app"}
 
-    time.sleep(1.0)
-    copy_refs = _find_button_refs(app, _COPY_LABELS)
+    # Phase 3: retry locating Copy button (handles long-response toolbar mount delay & scroll)
+    copy_refs: list[str] = []
+    for attempt in range(8):
+        time.sleep(1.2 if attempt == 0 else 1.5)
+        if attempt == 2:
+            subprocess.run(["open", "-a", app], capture_output=True, timeout=6.0, check=False)
+            _run_ad(["press", "End"], timeout=4.0)
+        copy_refs = _find_button_refs(app, _COPY_LABELS)
+        if not copy_refs:
+            ok_s2, snap2, _ = _run_ad(["snapshot", "--app", app, "-i", "--compact"], timeout=10.0)
+            if ok_s2:
+                copy_refs = _find_copy_refs_in_snapshot(snap2)
+        if copy_refs and (len(copy_refs) > initial_copy_count or attempt >= 3):
+            break
+
     if not copy_refs:
         return {"ok": False, "error": f"Copy button not found in {app}.app after completion"}
 
@@ -194,8 +242,12 @@ def ask_gemini_desktop(
         _pbcopy(prev_clip)
         return {"ok": False, "error": f"Failed to click Copy button: {err_cp}"}
 
-    time.sleep(0.6)
-    answer = _pbpaste().strip()
+    answer = ""
+    for wait_s in (0.6, 0.9):
+        time.sleep(wait_s)
+        answer = _pbpaste().strip()
+        if answer:
+            break
     if not answer:
         _pbcopy(prev_clip)
         return {"ok": False, "error": "Clipboard empty after clicking Copy"}

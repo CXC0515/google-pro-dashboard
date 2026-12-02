@@ -680,7 +680,8 @@ def dispatch_task_to_antigravity(
     gemini_script = Path(__file__).resolve().parent.parent / "scripts" / "gemini_desktop_ask.py"
     exec_rule = (
         "1. 本任务明确指定使用 **本机 Gemini 桌面版（`/Applications/Gemini.app`）0-Token 确定性脚本**："
-        f"请只执行 **1 条命令** 调用 `{gemini_script}`（例如：`python3 \"{gemini_script}\" --deep-research --out \"{ws_delivery}/report.md\" \"<整理后的调研问题>\"`），"
+        f"**无需读取脚本源码**，请直接执行 **1 条命令**（因需 macOS Accessibility 权限，直接设置 `BypassSandbox=true`）调用 `{gemini_script}`"
+        f"（例如：`python3 \"{gemini_script}\" --out \"{ws_delivery}/report.md\" \"<整理后的提问>\"`；仅当需要联网深度长文调研时才追加 `--deep-research`），"
         "**严禁自行多轮调用 `agent-desktop` 摸索按钮，也严禁打开 Google Chrome**；若脚本返回错误请直接汇报原因。\n"
         if is_gemini_research
         else (
