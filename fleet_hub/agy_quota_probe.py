@@ -624,7 +624,7 @@ def extract_delivery_filename_from_transcript(conversation_id: str) -> str:
             if not isinstance(tc, dict) or tc.get("name") not in ("write_file", "edit_file"):
                 continue
             args = tc.get("args") or {}
-            raw_path = str(args.get("Path") or args.get("path") or "").strip()
+            raw_path = str(args.get("Path") or args.get("path") or "").strip().strip('"').strip("'")
             if "/04_DELIVERY/" in raw_path.replace("\\", "/"):
                 fname = Path(raw_path).name
                 if fname and not fname.startswith("."):
