@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 _REF_RE = re.compile(r"@s[a-z0-9]+:e\d+")
-_STOP_LABELS = ("停止回答", "Stop responding", "Stop")
+_STOP_LABELS = ("停止回答", "停止生成", "Stop responding", "Stop")
 _SEND_LABELS = ("发送", "Send", "提交", "Submit")
 _COPY_LABELS = ("复制", "Copy response", "Copy")
 
@@ -50,7 +50,7 @@ def _walk_nodes(obj: Any) -> list[dict[str, Any]]:
     """Flatten nested AX tree dicts/lists into a simple list of node dicts."""
     out: list[dict[str, Any]] = []
     if isinstance(obj, dict):
-        if any(k in obj for k in ("ref", "id", "role", "name", "title", "label")):
+        if any(k in obj for k in ("ref_id", "ref", "id", "role", "name", "title", "label")):
             out.append(obj)
         for v in obj.values():
             if isinstance(v, (dict, list)):
@@ -62,7 +62,7 @@ def _walk_nodes(obj: Any) -> list[dict[str, Any]]:
 
 
 def _node_ref(node: dict[str, Any]) -> str:
-    for k in ("ref", "id"):
+    for k in ("ref_id", "ref", "id"):
         v = str(node.get(k) or "").strip()
         if _REF_RE.fullmatch(v):
             return v
