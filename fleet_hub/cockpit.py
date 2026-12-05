@@ -16,8 +16,7 @@ from pathlib import Path
 from typing import Any
 
 LG_STATIC_DIR = Path(__file__).resolve().parent / "static" / "lg"
-V4_STATIC_DIR = Path(__file__).resolve().parent / "static" / "v4"
-_SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css|html)$")
+_SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css)$")
 _SAFE_DELIVERY_SEG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_BODY_BYTES = 65536
 
@@ -251,29 +250,6 @@ class CockpitServer:
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     self.wfile.write(raw_bytes)
-                    return
-
-                if parsed.path == "/v4":
-                    target = (V4_STATIC_DIR / "index.html").resolve()
-                    if target.is_file():
-                        self._send_static_file(target, "text/html; charset=utf-8", cache_control="no-cache")
-                        return
-                    self._send_json(404, {"error": "v4_not_found"})
-                    return
-
-                if parsed.path.startswith("/assets/v4/"):
-                    fname = parsed.path[len("/assets/v4/") :]
-                    if _SAFE_ASSET_RE.match(fname):
-                        target = (V4_STATIC_DIR / fname).resolve()
-                        if target.parent == V4_STATIC_DIR.resolve() and target.is_file():
-                            ctype = (
-                                "text/css; charset=utf-8"
-                                if fname.endswith(".css")
-                                else ("text/html; charset=utf-8" if fname.endswith(".html") else "application/javascript; charset=utf-8")
-                            )
-                            self._send_static_file(target, ctype, cache_control="no-cache")
-                            return
-                    self._send_json(404, {"error": "asset_not_found"})
                     return
 
                 if parsed.path == "/v1/state":
@@ -639,6 +615,18 @@ class CockpitServer:
                     executor = str(form.get("executor", "antigravity")).strip().lower()
                     if not title:
                         ok_c, msg_c = False, "请先输入任务标题或需求"
+                    elif executor in ("auto", "gemini_desktop", "vertex_audit", "colab_gpu") or proj == "local":
+                        local_repo = str((repo_map.get(proj) or {}).get("local_path") or "")
+                        res_w = cockpit.workshop.enqueue_task(
+                            title=title,
+                            prompt=body_txt or title,
+                            project=proj or "local",
+                            repo_path=local_repo,
+                            worker_type=executor,
+                            auto_start=True,
+                        )
+                        ok_c = bool(res_w.get("ok"))
+                        msg_c = str(res_w.get("message") or ("已入队后台执行" if ok_c else "派单失败"))
                     elif proj not in repo_map:
                         ok_c, msg_c = False, f"未登记的项目: {proj}"
                     else:

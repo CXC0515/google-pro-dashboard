@@ -240,22 +240,13 @@ class V4ControlPlaneTests(unittest.TestCase):
             th = threading.Thread(target=srv.serve_forever, daemon=True)
             th.start()
             try:
-                # GET /v4 + ETag 304
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/v4", timeout=5) as r1:
+                # GET / renders Liquid Glass UI with integrated 4-worker selector & Vertex AI test button
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r1:
                     self.assertEqual(r1.status, 200)
-                    etag = r1.headers.get("ETag")
-                    self.assertTrue(etag)
-                    html_v4 = r1.read().decode("utf-8")
-                    self.assertIn("Pro Control Plane", html_v4)
-                    self.assertNotIn("\u00b7", html_v4)
-
-                req_304 = urllib.request.Request(
-                    f"http://127.0.0.1:{port}/v4",
-                    headers={"If-None-Match": etag or ""},
-                )
-                with self.assertRaises(urllib.error.HTTPError) as ctx304:
-                    urllib.request.urlopen(req_304, timeout=5)
-                self.assertEqual(ctx304.exception.code, 304)
+                    html_home = r1.read().decode("utf-8")
+                    self.assertIn("liquid-glass", html_home)
+                    self.assertIn("vertex_audit", html_home)
+                    self.assertIn("/v1/actions/vertex-test", html_home)
 
                 # GET /v1/state
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/state", timeout=5) as rs:

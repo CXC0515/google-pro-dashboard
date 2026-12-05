@@ -605,7 +605,9 @@ def render_cockpit_page(
     history_rows = "".join(history_row_list)
 
     repo_names = [str(r.get("project") or "") for r in repos if r.get("project")]
-    default_proj = "test" if "test" in repo_names else (repo_names[0] if repo_names else "")
+    if not repo_names:
+        repo_names = ["local"]
+    default_proj = "test" if "test" in repo_names else repo_names[0]
     proj_opts = "".join(
         f'<option value="{html.escape(rn)}"{" selected" if rn == default_proj else ""}>{html.escape(rn)}</option>'
         for rn in repo_names
@@ -616,14 +618,15 @@ def render_cockpit_page(
         f"{state_inputs}"
         f'<select name="project" class="dispatch-model-sel" aria-label="{html.escape("目标项目" if not is_en else "Project")}">{proj_opts}</select>'
         f'<select name="executor" class="dispatch-model-sel" aria-label="{html.escape("目标执行器" if not is_en else "Executor")}">'
-        f'<option value="antigravity">Antigravity</option>'
-        f'<option value="gemini-research">{html.escape("Gemini 深度调研" if not is_en else "Gemini Research")}</option>'
+        f'<option value="auto">{html.escape("自动路由 (4路工人)" if not is_en else "Auto Route (4 Workers)")}</option>'
+        f'<option value="antigravity">{html.escape("Antigravity 隔离改代码" if not is_en else "Antigravity Isolated Code")}</option>'
+        f'<option value="gemini_desktop">{html.escape("Gemini 桌面 0-Token 调研" if not is_en else "Gemini Desktop Research")}</option>'
+        f'<option value="vertex_audit">{html.escape("Vertex AI 长文审计" if not is_en else "Vertex AI Audit")}</option>'
+        f'<option value="colab_gpu">{html.escape("Colab L4 GPU 脚本" if not is_en else "Colab L4 GPU")}</option>'
         f"</select>"
-        f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接派单（例：做一个 10 分钟专注番茄钟 HTML）" if not is_en else "Describe a task to queue directly into INBOX.md...")}" />'
+        f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接后台派单（自动选池、改代码自动隔离、免手动复制粘贴）" if not is_en else "Describe a task to dispatch directly to the 4-worker local queue...")}" />'
         f'{_lg_blue_btn(html.escape("派单" if not is_en else "Queue Task"), sm=True)}'
         f"</form></section>"
-        if repo_names
-        else ""
     )
 
     turbo_pill_html = (
@@ -1020,6 +1023,7 @@ def render_cockpit_page(
             <div class="dispatch-foot">
               {(f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn primary">{ICONS["bolt"]} {html.escape(t["btn_wakeup"])}</button></form>' if wakeup_ready else '')}
               {(f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn">{ICONS["refresh"]} {html.escape(t["sync_gcp"])}</button></form>' if gcp_sync_ready else '')}
+              <form method="POST" action="/v1/actions/vertex-test" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn">{ICONS["bolt"]} {html.escape('实测 Vertex AI' if not is_en else 'Test Vertex AI')}</button></form>
             </div>
           </div>
         </div>
@@ -1154,6 +1158,14 @@ def render_cockpit_page(
       <div class="field">
         <label>{html.escape(t['lbl_model'])}</label>
         <input type="text" name="GEMINI_TRIAGE_MODEL" value="{html.escape(runtime.gemini_triage_model)}" />
+      </div>
+      <div class="field">
+        <label>{html.escape('Vertex AI 项目 ID（留空自动读 gcloud）' if not is_en else 'Vertex AI Project ID (auto from gcloud)')}</label>
+        <input type="text" name="VERTEX_PROJECT_ID" value="{html.escape(runtime.vertex_project_id)}" placeholder="auto" />
+      </div>
+      <div class="field">
+        <label>{html.escape('Vertex AI 模型' if not is_en else 'Vertex AI Model')}</label>
+        <input type="text" name="VERTEX_MODEL" value="{html.escape(runtime.vertex_model)}" placeholder="gemini-3-flash-preview" />
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_proxy'])}</label>
