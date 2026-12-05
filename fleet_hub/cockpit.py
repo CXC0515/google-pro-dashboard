@@ -838,6 +838,9 @@ class CockpitServer:
                     elif str(task.get("status") or "") not in allowed_states:
                         ok, msg = False, f"当前状态 ({task.get('status')}) 不可重复派发"
                         extra_meta = {}
+                    elif str(task.get("worker_type") or "antigravity").strip().lower() in ("gemini_desktop", "vertex_audit", "colab_gpu"):
+                        ok, msg = cockpit.workshop.dispatch_task(task_id, model=str(form.get("model") or "auto"))
+                        extra_meta = {"worker_type": str(task.get("worker_type") or "")}
                     else:
                         req_model = str(form.get("model") or "auto").strip().lower()
                         routing_ctx = None

@@ -226,7 +226,7 @@ class LocalWorkshop:
             "colab_gpu": "Colab L4 GPU",
         }
         disp_worker = worker_label_map.get(wt, wt)
-        self.db.update_task_fields(task_id, status="RUNNING", cost_summary=f"running:{disp_worker}")
+        self.db.update_task_fields(task_id, status="RUNNING", output_summary="", cost_summary=f"running:{disp_worker}")
         self.db.add_event(task_id, "DISPATCHED", f"worker={wt}")
         self._notify_bus("tasks_updated", {"task_id": task_id, "status": "RUNNING"})
         threading.Thread(

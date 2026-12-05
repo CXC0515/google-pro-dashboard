@@ -167,6 +167,12 @@ def ask_gemini_desktop(
     if not win_ready:
         return {"ok": False, "error": f"No visible {app}.app window found; open {app} and sign in first"}
 
+    # Always start a clean New Chat so tasks never bleed into previous conversations
+    new_chat_refs = _find_button_refs(app, ("New chat", "发起新对话", "新对话", "New conversation", "新建对话"))
+    if new_chat_refs:
+        _run_ad(["click", new_chat_refs[0]], timeout=5.0)
+        time.sleep(0.8)
+
     if deep_research:
         dr_refs = _find_button_refs(app, ("Deep Research", "深度研究"))
         if dr_refs:
@@ -241,15 +247,15 @@ def ask_gemini_desktop(
     err_cp = ""
     for cp_try in range(4):
         target_ref = copy_refs[-1]
+        _run_ad(["scroll-to", target_ref], timeout=5.0)
+        time.sleep(0.25)
         ok_cp, _, err_cp = _run_ad(["click", target_ref], timeout=6.0)
         if ok_cp:
             break
         if any(k in err_cp.lower() for k in ("offscreen", "not actionable", "visible")):
             subprocess.run(["open", "-a", app], capture_output=True, timeout=6.0, check=False)
-            _run_ad(["scroll", "--app", app, "down", "--amount", "12"], timeout=5.0)
-            _run_ad(["press", "Page_Down"], timeout=4.0)
-            _run_ad(["press", "End"], timeout=4.0)
-            time.sleep(0.7)
+            _run_ad(["scroll-to", target_ref], timeout=5.0)
+            time.sleep(0.6)
             refreshed = _find_button_refs(app, _COPY_LABELS)
             if refreshed:
                 copy_refs = refreshed
