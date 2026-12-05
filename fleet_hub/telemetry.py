@@ -376,6 +376,33 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
             )
             local_note = f" / 本机 API 记账 ${local_usd:.4f} ({calls} 次)" if calls > 0 else ""
             local_note_en = f" / Local API ${local_usd:.4f} ({calls} calls)" if calls > 0 else ""
+            grants_list = gcp.get("grants") or []
+            ai_rem_usd = 0.0
+            ai_orig_usd = 0.0
+            welcome_rem_usd = 0.0
+            for g in grants_list:
+                if not isinstance(g, dict):
+                    continue
+                g_name = str(g.get("name") or "").lower()
+                g_rem_u = float(
+                    g.get("remaining_usd")
+                    if g.get("remaining_usd") is not None
+                    else round(float(g.get("remaining") or 0.0) / fx, 2)
+                )
+                g_orig_u = float(
+                    g.get("original_usd")
+                    if g.get("original_usd") is not None
+                    else round(float(g.get("original") or 0.0) / fx, 2)
+                )
+                if any(k in g_name for k in ("迎新", "welcome", "free trial", "免费试用")):
+                    welcome_rem_usd += g_rem_u
+                else:
+                    ai_rem_usd += g_rem_u
+                    ai_orig_usd += g_orig_u
+            ai_rem_usd = round(ai_rem_usd, 2)
+            ai_orig_usd = round(ai_orig_usd, 2)
+            welcome_rem_usd = round(welcome_rem_usd, 2)
+
             return {
                 "pool": "paid_gemini_api",
                 "title": "Google Cloud / Gemini 赠金池",
@@ -396,9 +423,12 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
                     "used_usd": used,
                     "remaining_usd": rem,
                     "budget_usd": orig,
+                    "ai_eligible_remaining_usd": ai_rem_usd,
+                    "ai_eligible_original_usd": ai_orig_usd,
+                    "welcome_cloud_remaining_usd": welcome_rem_usd,
                     "remaining_native": rem_native,
                     "earliest_grant": eg,
-                    "grants": gcp.get("grants") or [],
+                    "grants": grants_list,
                 },
             }
 

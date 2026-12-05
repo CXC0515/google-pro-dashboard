@@ -321,7 +321,18 @@ def render_cockpit_page(
         short_detail = p_detail[:42] + ("…" if len(p_detail) > 42 else "")
         if pool_id == "paid_gemini_api":
             p_meta = p.get("meta") or {}
-            if p_meta.get("remaining_usd") is not None:
+            ai_rem_u = float(p_meta.get("ai_eligible_remaining_usd") or 0.0)
+            ai_orig_u = float(p_meta.get("ai_eligible_original_usd") or 0.0)
+            wel_rem_u = float(p_meta.get("welcome_cloud_remaining_usd") or 0.0)
+            if ai_orig_u > 0 and wel_rem_u > 0:
+                w_val_txt = "$••.••" if privacy else f"${ai_rem_u:,.2f}"
+                pct = max(0.0, min(100.0, (ai_rem_u / max(ai_orig_u, 0.01)) * 100.0))
+                short_detail = (
+                    (f"AI 可用 | 迎新云服务 ${wel_rem_u:,.0f}" if not is_en else f"AI credit | Cloud trial ${wel_rem_u:,.0f}")
+                    if not privacy
+                    else ("AI 可用 | 迎新云服务 $•••" if not is_en else "AI credit | Cloud trial $•••")
+                )
+            elif p_meta.get("remaining_usd") is not None:
                 rem_u = float(p_meta["remaining_usd"])
                 bud_u = float(p_meta.get("budget_usd") or 0.0)
                 w_val_txt = "$••.••" if privacy else f"${rem_u:,.2f}"
