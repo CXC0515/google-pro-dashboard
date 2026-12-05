@@ -633,7 +633,7 @@ def render_cockpit_page(
         f'<option value="auto">{html.escape("自动路由 (4路工人)" if not is_en else "Auto Route (4 Workers)")}</option>'
         f'<option value="antigravity">{html.escape("Antigravity 隔离改代码" if not is_en else "Antigravity Isolated Code")}</option>'
         f'<option value="gemini_desktop">{html.escape("Gemini 桌面 0-Token 调研" if not is_en else "Gemini Desktop Research")}</option>'
-        f'<option value="vertex_audit">{html.escape("Vertex AI 长文审计" if not is_en else "Vertex AI Audit")}</option>'
+        f'<option value="vertex_audit">{html.escape("AI Studio 长文审计（优先 $10 赠金）" if not is_en else "AI Studio Audit ($10 Credit)")}</option>'
         f'<option value="colab_gpu">{html.escape("Colab L4 GPU 脚本" if not is_en else "Colab L4 GPU")}</option>'
         f"</select>"
         f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接后台派单（自动选池、改代码自动隔离、免手动复制粘贴）" if not is_en else "Describe a task to dispatch directly to the 4-worker local queue...")}" />'
