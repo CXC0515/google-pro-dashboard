@@ -568,6 +568,13 @@ def render_cockpit_page(
             preview_btn = (
                 f'<span class="lg-press-wrap"><a class="btn ghost dispatch-arch-btn" href="{html.escape(preview_url)}" target="_blank" rel="noreferrer" '
                 f'title="{html.escape(chosen_f)}">{html.escape("预览产物" if not is_en else "Preview")} {ICONS["arrow_up_right"]}</a></span>'
+                f'<form method="POST" action="/api/reveal-delivery" data-async="1" style="margin:0;">'
+                f"{state_inputs}"
+                f'<input type="hidden" name="project" value="{html.escape(proj)}" />'
+                f'<input type="hidden" name="filename" value="{html.escape(chosen_f)}" />'
+                f'<span class="lg-press-wrap"><button type="submit" class="btn ghost dispatch-arch-btn" '
+                f'title="{html.escape("在 Finder 中定位该文件" if not is_en else "Reveal file in Finder")}">'
+                f'{html.escape("打开位置" if not is_en else "Finder")}</button></span></form>'
             )
         archive_form = (
             f'<form method="POST" action="/api/archive-task" data-async="1" class="dispatch-row-form">'

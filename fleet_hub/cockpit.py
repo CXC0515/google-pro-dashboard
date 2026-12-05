@@ -256,6 +256,46 @@ class CockpitServer:
                         self._send_json(403, {"ok": False, "error": "unsupported_delivery_type"})
                         return
                     raw_bytes = target.read_bytes()
+                    if target.suffix.lower() == ".md" and qs.get("raw", [""])[0] != "1":
+                        import html as _html
+                        md_json = json.dumps(raw_bytes.decode("utf-8", errors="replace"), ensure_ascii=False).replace("</", "<\\/")
+                        raw_link = f"/api/delivery/{urllib.parse.quote(proj_name)}/{urllib.parse.quote(fname)}?raw=1"
+                        page = (
+                            "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'/>"
+                            f"<title>{_html.escape(fname)}</title>"
+                            "<style>"
+                            ":root{color-scheme:light dark;--bg:#0f1218;--card:#171c26;--fg:#e8edf5;--muted:#93a0b8;--bd:rgba(255,255,255,.1);--code:#222a38;--acc:#3b82f6}"
+                            "@media(prefers-color-scheme:light){:root{--bg:#f5f7fb;--card:#fff;--fg:#111827;--muted:#64748b;--bd:rgba(15,23,42,.1);--code:#eef2f7;--acc:#2563eb}}"
+                            "body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}"
+                            ".wrap{max-width:860px;margin:28px auto;padding:28px 34px;background:var(--card);border:1px solid var(--bd);border-radius:16px}"
+                            ".bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--bd);font-size:13px;color:var(--muted)}"
+                            ".bar a,.bar button{color:var(--fg);background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:5px 11px;text-decoration:none;cursor:pointer;font-size:12px}"
+                            "h1,h2,h3{margin:1.3em 0 .5em;line-height:1.35}code{background:var(--code);padding:2px 6px;border-radius:6px;font-family:ui-monospace,Menlo,monospace;font-size:13px}"
+                            "pre{background:var(--code);padding:14px 16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}"
+                            "ul,ol{padding-left:22px}li{margin:4px 0}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--acc);color:var(--muted)}"
+                            "</style></head><body><div class='wrap'>"
+                            f"<div class='bar'><span>{_html.escape(fname)}</span><div style='display:flex;gap:8px'>"
+                            f"<a href='{_html.escape(raw_link)}'>查看原文</a>"
+                            "<button onclick='navigator.clipboard.writeText(RAW).then(()=>{this.textContent=\"已复制\"})'>复制全文</button>"
+                            "</div></div><article id='md'></article></div>"
+                            f"<script>const RAW={md_json};"
+                            "const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');"
+                            "const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\\*\\*([^*]+)\\*\\*/g,'<strong>$1</strong>');"
+                            "let html='',inCode=false,buf=[];"
+                            "for(const ln of RAW.split(/\\r?\\n/)){"
+                            "if(ln.trim().startsWith('```')){if(inCode){html+='<pre><code>'+esc(buf.join('\\n'))+'</code></pre>';buf=[];inCode=false}else{inCode=true}continue}"
+                            "if(inCode){buf.push(ln);continue}"
+                            "const m=ln.match(/^(#{1,4})\\s+(.*)$/);if(m){html+=`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`;continue}"
+                            "if(/^\\s*[-*]\\s+/.test(ln)){html+='<ul><li>'+inl(ln.replace(/^\\s*[-*]\\s+/,''))+'</li></ul>';continue}"
+                            "if(/^\\s*\\d+\\.\\s+/.test(ln)){html+='<p>'+inl(ln)+'</p>';continue}"
+                            "if(!ln.trim()){continue}"
+                            "html+='<p>'+inl(ln)+'</p>';"
+                            "}if(inCode&&buf.length)html+='<pre><code>'+esc(buf.join('\\n'))+'</code></pre>';"
+                            "document.getElementById('md').innerHTML=html.replace(/<\\/ul><ul>/g,'');"
+                            "</script></body></html>"
+                        )
+                        self._send_html(200, page)
+                        return
                     self.send_response(200)
                     self.send_header("Content-Type", ctype)
                     self.send_header("Content-Length", str(len(raw_bytes)))
@@ -701,6 +741,40 @@ class CockpitServer:
                         self._send_json(200 if ok_c else 400, {"ok": ok_c, "message": msg_c})
                     else:
                         self._redirect(_home_redirect_url("1" if ok_c else "0", msg_c))
+                    return
+
+                if parsed.path == "/api/reveal-delivery":
+                    proj_r = str(form.get("project") or "").strip()
+                    fname_r = str(form.get("filename") or "").strip()
+                    ok_r, msg_r = False, "仅 macOS 支持在 Finder 中打开"
+                    if not (proj_r and fname_r and _SAFE_DELIVERY_SEG_RE.match(proj_r) and _SAFE_DELIVERY_SEG_RE.match(fname_r) and ".." not in proj_r and ".." not in fname_r):
+                        ok_r, msg_r = False, "非法文件路径"
+                    elif sys.platform == "darwin":
+                        target_r: Path | None = None
+                        local_root = cockpit.workshop.deliveries_dir.resolve()
+                        local_cand = (local_root / fname_r).resolve()
+                        if local_cand.parent == local_root and local_cand.is_file():
+                            target_r = local_cand
+                        else:
+                            try:
+                                c_root = (cockpit.ai_hub / proj_r / "04_DELIVERY").resolve()
+                                c_cand = (c_root / fname_r).resolve()
+                                if c_cand.parent == c_root and c_cand.is_file():
+                                    target_r = c_cand
+                            except OSError:
+                                target_r = None
+                        if target_r is None:
+                            ok_r, msg_r = False, f"未找到产物文件: {fname_r}"
+                        else:
+                            try:
+                                subprocess.run(["open", "-R", str(target_r)], capture_output=True, timeout=4.0, check=False)
+                                ok_r, msg_r = True, f"已在 Finder 中定位: {fname_r}"
+                            except (subprocess.SubprocessError, OSError) as exc:
+                                ok_r, msg_r = False, f"打开 Finder 失败: {exc}"
+                    if is_json:
+                        self._send_json(200 if ok_r else 400, {"ok": ok_r, "message": msg_r})
+                    else:
+                        self._redirect(_home_redirect_url("1" if ok_r else "0", msg_r))
                     return
 
                 if parsed.path == "/api/focus-antigravity":
