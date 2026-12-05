@@ -1256,3 +1256,36 @@ async function runSelfUpdate() {
 
   renderAll();
 })();
+
+// Passive live auto-refresh via SSE (/v1/stream) when idle on visible tab
+(() => {
+  if (typeof EventSource === 'undefined') return;
+  let lastReloadAt = Date.now();
+  const MIN_INTERVAL_MS = 45000;
+  function canAutoReload(minMs) {
+    if (document.hidden) return false;
+    if (Date.now() - lastReloadAt < minMs) return false;
+    const modal = document.getElementById('settingsModal');
+    if (modal && modal.open) return false;
+    const ae = document.activeElement;
+    if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return false;
+    return true;
+  }
+  try {
+    const es = new EventSource('/v1/stream');
+    const doReload = (minMs) => {
+      if (!canAutoReload(minMs)) return;
+      lastReloadAt = Date.now();
+      sessionStorage.setItem('cockpit_scroll_y', String(window.scrollY || 0));
+      window.location.reload();
+    };
+    es.addEventListener('pool_updated', () => doReload(MIN_INTERVAL_MS));
+    es.addEventListener('state_updated', () => doReload(MIN_INTERVAL_MS));
+    es.addEventListener('tasks_updated', () => doReload(2000));
+  } catch {}
+  const savedY = Number(sessionStorage.getItem('cockpit_scroll_y') || '0');
+  if (savedY > 0) {
+    sessionStorage.removeItem('cockpit_scroll_y');
+    window.scrollTo(0, savedY);
+  }
+})();

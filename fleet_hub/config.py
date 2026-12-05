@@ -12,44 +12,68 @@ def _discover_hub_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _safe_is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_exec(path: Path) -> bool:
+    try:
+        return path.exists() and os.access(path, os.X_OK)
+    except OSError:
+        return False
+
+
 def _discover_workspace_root(hub_root: Path) -> Path:
     env_ws = os.environ.get("FLEET_WORKSPACE_ROOT", "").strip()
     if env_ws:
         return Path(env_ws).expanduser().resolve()
     # If installed inside <workspace>/tools/fleet-hub, use <workspace>.
-    if hub_root.parent.name == "tools" and (hub_root.parent.parent / "projects").is_dir():
+    if hub_root.parent.name == "tools" and _safe_is_dir(hub_root.parent.parent / "projects"):
         return hub_root.parent.parent
     return Path.home() / "workspace"
 
 
-def _discover_cmd_wrapper() -> Path | None:
+def get_cmd_wrapper() -> Path | None:
+    """Lazily locate optional external command wrapper without import-time disk I/O."""
     env_wrap = os.environ.get("FLEET_CMD_WRAPPER", "").strip()
     if env_wrap:
         p = Path(env_wrap).expanduser()
-        return p if p.exists() else None
+        return p if _safe_exists(p) else None
     found = shutil.which("dev-external")
     if found:
         return Path(found)
     local_candidate = Path.home() / ".local" / "bin" / "dev-external"
-    if local_candidate.exists() and os.access(local_candidate, os.X_OK):
+    if _safe_is_exec(local_candidate):
         return local_candidate
     return None
 
 
-def _discover_secrets_path() -> Path:
+def get_secrets_path() -> Path:
+    """Lazily resolve secrets.env path with OSError/sandbox safety."""
     env_path = os.environ.get("FLEET_SECRETS_PATH", "").strip()
     if env_path:
         return Path(env_path).expanduser()
     pro_primary = Path.home() / ".config" / "google-pro-dashboard" / "secrets.env"
     ultra_legacy = Path.home() / ".config" / "ultra-maximizer" / "secrets.env"
     legacy = Path.home() / ".config" / "fleet-hub" / "secrets.env"
-    if pro_primary.exists():
-        return pro_primary
-    if ultra_legacy.exists():
-        return ultra_legacy
-    if legacy.exists():
-        return legacy
+    for candidate in (pro_primary, ultra_legacy, legacy):
+        if _safe_exists(candidate):
+            return candidate
     return pro_primary
+
+
+_discover_cmd_wrapper = get_cmd_wrapper
+_discover_secrets_path = get_secrets_path
 
 
 PLAN_PRESETS: dict[str, dict[str, float]] = {
@@ -76,18 +100,27 @@ ARTIFACTS_ROOT = Path(os.environ.get("FLEET_ARTIFACTS_ROOT", str(WORKSPACE_ROOT 
 STATE_DIR = Path(os.environ.get("FLEET_STATE_DIR", str(HUB_ROOT / "state"))).expanduser()
 LOGS_DIR = Path(os.environ.get("FLEET_LOGS_DIR", str(HUB_ROOT / "logs"))).expanduser()
 DB_PATH = STATE_DIR / "fleet.sqlite"
-SECRETS_ENV_PATH = _discover_secrets_path()
-DEV_EXTERNAL = _discover_cmd_wrapper()
+DELIVERIES_DIR = Path(os.environ.get("FLEET_DELIVERIES_DIR", str(STATE_DIR / "deliveries"))).expanduser()
 PLAYWRIGHT_BROWSERS_DIR = os.environ.get(
     "PLAYWRIGHT_BROWSERS_PATH",
     str(WORKSPACE_ROOT / "tools" / "playwright-browsers"),
 )
 
 
+def __getattr__(name: str) -> object:
+    """Lazy module attributes preserving backward compatibility with zero import-time I/O."""
+    if name == "SECRETS_ENV_PATH":
+        return get_secrets_path()
+    if name == "DEV_EXTERNAL":
+        return get_cmd_wrapper()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def wrap_cmd(cmd: list[str]) -> list[str]:
     """Prefix an external command wrapper (e.g. dev-external) if present on this machine."""
-    if DEV_EXTERNAL is not None and DEV_EXTERNAL.exists():
-        return [str(DEV_EXTERNAL), *cmd]
+    wrapper = get_cmd_wrapper()
+    if wrapper is not None and _safe_exists(wrapper):
+        return [str(wrapper), *cmd]
     return list(cmd)
 
 
@@ -102,7 +135,7 @@ def resolve_tool_bin(name: str, extra_candidates: tuple[Path, ...] = ()) -> Path
         *extra_candidates,
     ]
     for candidate in candidates:
-        if candidate.exists() and os.access(candidate, os.X_OK):
+        if _safe_is_exec(candidate):
             return candidate
     return None
 
@@ -143,7 +176,12 @@ class RuntimeSecrets:
     telegram_chat_id: str = ""
     fleet_notify_urls: str = ""
     gemini_paid_api_key: str = ""
-    gemini_triage_model: str = "gemini-2.5-flash"
+    gemini_triage_model: str = "gemini-3.8-flash"
+    gemini_audit_model: str = "gemini-4-neon"
+    vertex_project_id: str = ""
+    vertex_location: str = "global"
+    vertex_model: str = "gemini-3-flash-preview"
+    enable_drive_inbox: bool = False
     fleet_port: int = 7788
     scan_interval_sec: int = 8
     debounce_sec: int = 10
@@ -186,11 +224,16 @@ class RuntimeSecrets:
         return bool(self.gemini_paid_api_key)
 
 
-def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
+def load_secrets(secrets_path: Path | None = None) -> RuntimeSecrets:
     """Parse secrets.env safely without logging secret values."""
+    target_path = secrets_path if secrets_path is not None else get_secrets_path()
     raw: dict[str, str] = {}
-    if secrets_path.exists():
-        for line in secrets_path.read_text(encoding="utf-8", errors="replace").splitlines():
+    if _safe_exists(target_path):
+        try:
+            content = target_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            content = ""
+        for line in content.splitlines():
             line = line.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
@@ -229,7 +272,12 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
         telegram_chat_id=_get("TELEGRAM_CHAT_ID"),
         fleet_notify_urls=_get("FLEET_NOTIFY_URLS"),
         gemini_paid_api_key=_get("GEMINI_PAID_API_KEY"),
-        gemini_triage_model=_get("GEMINI_TRIAGE_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash",
+        gemini_triage_model=_get("GEMINI_TRIAGE_MODEL", "gemini-3.8-flash") or "gemini-3.8-flash",
+        gemini_audit_model=_get("GEMINI_AUDIT_MODEL", "gemini-4-neon") or "gemini-4-neon",
+        vertex_project_id=_get("VERTEX_PROJECT_ID"),
+        vertex_location=_get("VERTEX_LOCATION", "global") or "global",
+        vertex_model=_get("VERTEX_MODEL", "gemini-3-flash-preview") or "gemini-3-flash-preview",
+        enable_drive_inbox=_bool("FLEET_ENABLE_DRIVE_INBOX", False),
         fleet_port=_int("FLEET_PORT", 7788),
         scan_interval_sec=_int("FLEET_SCAN_INTERVAL_SEC", 8),
         debounce_sec=_int("FLEET_DEBOUNCE_SEC", 10),
@@ -248,12 +296,13 @@ def load_secrets(secrets_path: Path = SECRETS_ENV_PATH) -> RuntimeSecrets:
     )
 
 
-def save_settings_patch(updates: dict[str, str], secrets_path: Path = SECRETS_ENV_PATH) -> Path:
+def save_settings_patch(updates: dict[str, str], secrets_path: Path | None = None) -> Path:
     """Safely update or append settings in secrets.env while preserving comments and untouched keys."""
-    secrets_path.parent.mkdir(parents=True, exist_ok=True)
+    target_path = secrets_path if secrets_path is not None else get_secrets_path()
+    target_path.parent.mkdir(parents=True, exist_ok=True)
     existing_lines = (
-        secrets_path.read_text(encoding="utf-8", errors="replace").splitlines()
-        if secrets_path.exists()
+        target_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if _safe_exists(target_path)
         else []
     )
     remaining = {k: str(v).strip() for k, v in updates.items()}
@@ -278,12 +327,12 @@ def save_settings_patch(updates: dict[str, str], secrets_path: Path = SECRETS_EN
         if val:
             new_lines.append(f"{k_clean}={val}")
 
-    tmp = secrets_path.with_suffix(".tmp")
+    tmp = target_path.with_suffix(".tmp")
     tmp.write_text("\n".join(new_lines).rstrip() + "\n", encoding="utf-8")
     os.chmod(tmp, 0o600)
-    tmp.replace(secrets_path)
-    os.chmod(secrets_path, 0o600)
-    return secrets_path
+    tmp.replace(target_path)
+    os.chmod(target_path, 0o600)
+    return target_path
 
 
 def mask_email(email: str, privacy: bool = False) -> str:

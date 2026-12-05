@@ -31,6 +31,7 @@ from .cockpit_i18n import (
     _pick_lang,
 )
 from .config import RuntimeSecrets, redact_path
+from .model_catalog import PAID_API_MODEL_OPTIONS, TRIAGE_MODEL_OPTIONS, VERTEX_MODEL_OPTIONS
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -320,7 +321,18 @@ def render_cockpit_page(
         short_detail = p_detail[:42] + ("…" if len(p_detail) > 42 else "")
         if pool_id == "paid_gemini_api":
             p_meta = p.get("meta") or {}
-            if p_meta.get("remaining_usd") is not None:
+            ai_rem_u = float(p_meta.get("ai_eligible_remaining_usd") or 0.0)
+            ai_orig_u = float(p_meta.get("ai_eligible_original_usd") or 0.0)
+            wel_rem_u = float(p_meta.get("welcome_cloud_remaining_usd") or 0.0)
+            if ai_orig_u > 0 and wel_rem_u > 0:
+                w_val_txt = "$••.••" if privacy else f"${ai_rem_u:,.2f}"
+                pct = max(0.0, min(100.0, (ai_rem_u / max(ai_orig_u, 0.01)) * 100.0))
+                short_detail = (
+                    (f"AI 可用 | 迎新云服务 ${wel_rem_u:,.0f}" if not is_en else f"AI credit | Cloud trial ${wel_rem_u:,.0f}")
+                    if not privacy
+                    else ("AI 可用 | 迎新云服务 $•••" if not is_en else "AI credit | Cloud trial $•••")
+                )
+            elif p_meta.get("remaining_usd") is not None:
                 rem_u = float(p_meta["remaining_usd"])
                 bud_u = float(p_meta.get("budget_usd") or 0.0)
                 w_val_txt = "$••.••" if privacy else f"${rem_u:,.2f}"
@@ -556,6 +568,13 @@ def render_cockpit_page(
             preview_btn = (
                 f'<span class="lg-press-wrap"><a class="btn ghost dispatch-arch-btn" href="{html.escape(preview_url)}" target="_blank" rel="noreferrer" '
                 f'title="{html.escape(chosen_f)}">{html.escape("预览产物" if not is_en else "Preview")} {ICONS["arrow_up_right"]}</a></span>'
+                f'<form method="POST" action="/api/reveal-delivery" data-async="1" style="margin:0;">'
+                f"{state_inputs}"
+                f'<input type="hidden" name="project" value="{html.escape(proj)}" />'
+                f'<input type="hidden" name="filename" value="{html.escape(chosen_f)}" />'
+                f'<span class="lg-press-wrap"><button type="submit" class="btn ghost dispatch-arch-btn" '
+                f'title="{html.escape("在 Finder 中定位该文件" if not is_en else "Reveal file in Finder")}">'
+                f'{html.escape("打开位置" if not is_en else "Finder")}</button></span></form>'
             )
         archive_form = (
             f'<form method="POST" action="/api/archive-task" data-async="1" class="dispatch-row-form">'
@@ -566,15 +585,30 @@ def render_cockpit_page(
         )
         if st in ("READY", "REVISION_REQUESTED", "FAILED"):
             run_glass_btn = _lg_blue_btn(html.escape("一键执行" if not is_en else "Run Now"), sm=True)
+            tk_worker = str(tk.get("worker_type") or "antigravity").strip().lower()
+            if tk_worker == "colab_gpu":
+                worker_ctrl = f'<span class="status-pill local">{html.escape("Colab L4")}</span><input type="hidden" name="model" value="colab" />'
+            elif tk_worker == "gemini_desktop":
+                worker_ctrl = f'<span class="status-pill local">{html.escape("Gemini 桌面" if not is_en else "Gemini App")}</span><input type="hidden" name="model" value="gemini_desktop" />'
+            elif tk_worker == "vertex_audit":
+                lbl_aud = ("AI Studio 审计" if runtime.paid_api_enabled else "Vertex AI 审计") if not is_en else ("AI Studio" if runtime.paid_api_enabled else "Vertex AI")
+                worker_ctrl = f'<span class="status-pill local">{html.escape(lbl_aud)}</span><input type="hidden" name="model" value="audit" />'
+            else:
+                worker_ctrl = (
+                    f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
+                    f'<option value="auto">{html.escape("Auto (按水位)" if not is_en else "Auto")}</option>'
+                    f'<option value="flash">{html.escape("Flash (省池)" if not is_en else "Flash")}</option>'
+                    f'<option value="pro">{html.escape("Pro (主力)" if not is_en else "Pro")}</option>'
+                    f'<option value="claude-opus-5-5">Claude Opus 5.5</option>'
+                    f'<option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>'
+                    f"</select>"
+                )
             action_cell = (
                 f'<div class="dispatch-cell-actions">'
                 f'<form method="POST" action="/api/dispatch-task" data-async="1" class="dispatch-row-form">'
                 f"{state_inputs}"
                 f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
-                f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
-                f'<option value="auto">Auto</option>'
-                f'<option value="flash">Flash</option>'
-                f'<option value="pro">Pro</option></select>'
+                f"{worker_ctrl}"
                 f"{run_glass_btn}"
                 f"</form>"
                 f"{preview_btn}"
@@ -605,7 +639,9 @@ def render_cockpit_page(
     history_rows = "".join(history_row_list)
 
     repo_names = [str(r.get("project") or "") for r in repos if r.get("project")]
-    default_proj = "test" if "test" in repo_names else (repo_names[0] if repo_names else "")
+    if not repo_names:
+        repo_names = ["local"]
+    default_proj = "test" if "test" in repo_names else repo_names[0]
     proj_opts = "".join(
         f'<option value="{html.escape(rn)}"{" selected" if rn == default_proj else ""}>{html.escape(rn)}</option>'
         for rn in repo_names
@@ -616,14 +652,15 @@ def render_cockpit_page(
         f"{state_inputs}"
         f'<select name="project" class="dispatch-model-sel" aria-label="{html.escape("目标项目" if not is_en else "Project")}">{proj_opts}</select>'
         f'<select name="executor" class="dispatch-model-sel" aria-label="{html.escape("目标执行器" if not is_en else "Executor")}">'
-        f'<option value="antigravity">Antigravity</option>'
-        f'<option value="gemini-research">{html.escape("Gemini 深度调研" if not is_en else "Gemini Research")}</option>'
+        f'<option value="auto">{html.escape("自动路由 (4路工人)" if not is_en else "Auto Route (4 Workers)")}</option>'
+        f'<option value="antigravity">{html.escape("Antigravity 隔离改代码" if not is_en else "Antigravity Isolated Code")}</option>'
+        f'<option value="gemini_desktop">{html.escape("Gemini 桌面 0-Token 调研" if not is_en else "Gemini Desktop Research")}</option>'
+        f'<option value="vertex_audit">{html.escape("AI Studio 长文审计（优先 $10 赠金）" if not is_en else "AI Studio Audit ($10 Credit)")}</option>'
+        f'<option value="colab_gpu">{html.escape("Colab L4 GPU 脚本" if not is_en else "Colab L4 GPU")}</option>'
         f"</select>"
-        f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接派单（例：做一个 10 分钟专注番茄钟 HTML）" if not is_en else "Describe a task to queue directly into INBOX.md...")}" />'
+        f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接后台派单（自动选池、改代码自动隔离、免手动复制粘贴）" if not is_en else "Describe a task to dispatch directly to the 4-worker local queue...")}" />'
         f'{_lg_blue_btn(html.escape("派单" if not is_en else "Queue Task"), sm=True)}'
         f"</form></section>"
-        if repo_names
-        else ""
     )
 
     turbo_pill_html = (
@@ -742,8 +779,9 @@ def render_cockpit_page(
     empty_placeholder = "未设置（留空不改）" if not is_en else "Not set (optional)"
     budget_val = f"{runtime.paid_api_monthly_usd:g}" if runtime.paid_api_monthly_usd > 0 else ""
 
+    notify_api_path = "/api/notify-test"
     test_alert_btn = (
-        f'<button type="button" class="btn" onclick="sendTestAlert(this, \'/api/notify-test\')">{ICONS["bell"]} {html.escape(t["btn_test_push"])}</button>'
+        f'<button type="button" class="btn" onclick="sendTestAlert(this, \'{notify_api_path}\')">{ICONS["bell"]} {html.escape(t["btn_test_push"])}</button>'
         if runtime.notify_enabled
         else ""
     )
@@ -793,6 +831,66 @@ def render_cockpit_page(
     needs_input_count = sum(1 for tk in others if str(tk.get("status") or "") == "NEEDS_INPUT")
     total_pending_tickets = len(awaiting) + len(red_pending) + needs_input_count
     nav_badge_html = f'<span class="nav-badge num">{total_pending_tickets}</span>' if total_pending_tickets else ""
+
+    pt_data_json = json.dumps(
+        {
+            "requests": list((powertools or {}).get("requests") or []),
+            "resets": pt_resets,
+            "planCost": plan_cost,
+            "privacy": bool(privacy),
+            "lang": use_lang,
+            "fallback": {
+                "all_tokens": int((lens or {}).get("all_tokens") or 0),
+                "input_tokens": int((lens or {}).get("input_tokens") or 0),
+                "output_tokens": int((lens or {}).get("output_tokens") or 0),
+                "cache_read_tokens": int((lens or {}).get("cache_read_tokens") or 0),
+                "cache_hit_pct": float((lens or {}).get("cache_hit_pct") or 0.0),
+                "all_calls": int((lens or {}).get("all_calls") or (lens or {}).get("d7_calls") or 0),
+                "d30_usd": float((lens or {}).get("d30_usd") or d7_usd or 0.0),
+                "by_model": list((lens or {}).get("by_model") or []),
+            },
+        },
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
+
+    cur_triage_model = str(runtime.gemini_triage_model or "gemini-3.8-flash").strip()
+    triage_known_ids = {m[0] for m in TRIAGE_MODEL_OPTIONS}
+    triage_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_triage_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+        for mid, lbl_zh, lbl_en in TRIAGE_MODEL_OPTIONS
+    ]
+    if cur_triage_model and cur_triage_model not in triage_known_ids:
+        triage_opts_list.insert(
+            0,
+            f'<option value="{html.escape(cur_triage_model)}" selected>{html.escape(cur_triage_model)}</option>',
+        )
+    triage_model_opts_html = "".join(triage_opts_list)
+
+    cur_audit_model = str(runtime.gemini_audit_model or "gemini-4-neon").strip()
+    audit_known_ids = {m[0] for m in PAID_API_MODEL_OPTIONS}
+    audit_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_audit_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+        for mid, lbl_zh, lbl_en in PAID_API_MODEL_OPTIONS
+    ]
+    if cur_audit_model and cur_audit_model not in audit_known_ids:
+        audit_opts_list.insert(
+            0,
+            f'<option value="{html.escape(cur_audit_model)}" selected>{html.escape(cur_audit_model)}</option>',
+        )
+    audit_model_opts_html = "".join(audit_opts_list)
+
+    cur_vx_model = str(runtime.vertex_model or "gemini-3-flash-preview").strip()
+    vx_known_ids = {m[0] for m in VERTEX_MODEL_OPTIONS}
+    vx_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_vx_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+        for mid, lbl_zh, lbl_en in VERTEX_MODEL_OPTIONS
+    ]
+    if cur_vx_model and cur_vx_model not in vx_known_ids:
+        vx_opts_list.insert(
+            0,
+            f'<option value="{html.escape(cur_vx_model)}" selected>{html.escape(cur_vx_model)}</option>',
+        )
+    vertex_model_opts_html = "".join(vx_opts_list)
 
     return f"""<!doctype html>
 <html lang="{'en' if is_en else 'zh-CN'}">
@@ -998,6 +1096,7 @@ def render_cockpit_page(
             <div class="dispatch-foot">
               {(f'<form method="POST" action="/api/wakeup" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn primary">{ICONS["bolt"]} {html.escape(t["btn_wakeup"])}</button></form>' if wakeup_ready else '')}
               {(f'<form method="POST" action="/api/sync-gcp-credits" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn">{ICONS["refresh"]} {html.escape(t["sync_gcp"])}</button></form>' if gcp_sync_ready else '')}
+              <form method="POST" action="/v1/actions/vertex-test" data-async="1" style="margin:0">{state_inputs}<button type="submit" class="btn">{ICONS["bolt"]} {html.escape('实测 Vertex AI' if not is_en else 'Test Vertex AI')}</button></form>
             </div>
           </div>
         </div>
@@ -1131,7 +1230,19 @@ def render_cockpit_page(
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_model'])}</label>
-        <input type="text" name="GEMINI_TRIAGE_MODEL" value="{html.escape(runtime.gemini_triage_model)}" />
+        <select name="GEMINI_TRIAGE_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{triage_model_opts_html}</select>
+      </div>
+      <div class="field">
+        <label>{html.escape('长文审计模型（AI Studio 付费 API）' if not is_en else 'Long-Context Audit Model (AI Studio Paid API)')}</label>
+        <select name="GEMINI_AUDIT_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{audit_model_opts_html}</select>
+      </div>
+      <div class="field">
+        <label>{html.escape('Vertex AI 项目 ID（留空自动读 gcloud）' if not is_en else 'Vertex AI Project ID (auto from gcloud)')}</label>
+        <input type="text" name="VERTEX_PROJECT_ID" value="{html.escape(runtime.vertex_project_id)}" placeholder="auto" />
+      </div>
+      <div class="field">
+        <label>{html.escape('Vertex AI 模型' if not is_en else 'Vertex AI Model')}</label>
+        <select name="VERTEX_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{vertex_model_opts_html}</select>
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_proxy'])}</label>
@@ -1165,23 +1276,7 @@ def render_cockpit_page(
 </dialog>
 
 <div id="ptTooltip" class="pt-tooltip num" role="tooltip" hidden></div>
-<script id="ptData" type="application/json">{json.dumps({
-    "requests": list((powertools or {}).get("requests") or []),
-    "resets": pt_resets,
-    "planCost": plan_cost,
-    "privacy": bool(privacy),
-    "lang": use_lang,
-    "fallback": {
-        "all_tokens": int((lens or {}).get("all_tokens") or 0),
-        "input_tokens": int((lens or {}).get("input_tokens") or 0),
-        "output_tokens": int((lens or {}).get("output_tokens") or 0),
-        "cache_read_tokens": int((lens or {}).get("cache_read_tokens") or 0),
-        "cache_hit_pct": float((lens or {}).get("cache_hit_pct") or 0.0),
-        "all_calls": int((lens or {}).get("all_calls") or (lens or {}).get("d7_calls") or 0),
-        "d30_usd": float((lens or {}).get("d30_usd") or d7_usd or 0.0),
-        "by_model": list((lens or {}).get("by_model") or []),
-    },
-}, ensure_ascii=False).replace("</", "<\\/")}</script>
+<script id="ptData" type="application/json">{pt_data_json}</script>
 <script>
 {js_block}
 </script>

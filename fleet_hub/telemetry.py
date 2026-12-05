@@ -31,9 +31,11 @@ from .config import (
     wrap_cmd,
 )
 from .db import FleetDB, now_iso
+from .vertex_client import probe_vertex_adc_ready
 
 _CACHE_LOCK = threading.Lock()
 _CACHE_BY_PRIVACY: dict[bool, dict[str, Any]] = {}
+_INFLIGHT_BY_PRIVACY: dict[bool, threading.Event] = {}
 TTL_SEC = 180.0
 
 GFLOW_WIRE_PROBE = HUB_ROOT / "fleet_hub" / "gflow_wire_probe.py"
@@ -374,6 +376,33 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
             )
             local_note = f" / 本机 API 记账 ${local_usd:.4f} ({calls} 次)" if calls > 0 else ""
             local_note_en = f" / Local API ${local_usd:.4f} ({calls} calls)" if calls > 0 else ""
+            grants_list = gcp.get("grants") or []
+            ai_rem_usd = 0.0
+            ai_orig_usd = 0.0
+            welcome_rem_usd = 0.0
+            for g in grants_list:
+                if not isinstance(g, dict):
+                    continue
+                g_name = str(g.get("name") or "").lower()
+                g_rem_u = float(
+                    g.get("remaining_usd")
+                    if g.get("remaining_usd") is not None
+                    else round(float(g.get("remaining") or 0.0) / fx, 2)
+                )
+                g_orig_u = float(
+                    g.get("original_usd")
+                    if g.get("original_usd") is not None
+                    else round(float(g.get("original") or 0.0) / fx, 2)
+                )
+                if any(k in g_name for k in ("迎新", "welcome", "free trial", "免费试用")):
+                    welcome_rem_usd += g_rem_u
+                else:
+                    ai_rem_usd += g_rem_u
+                    ai_orig_usd += g_orig_u
+            ai_rem_usd = round(ai_rem_usd, 2)
+            ai_orig_usd = round(ai_orig_usd, 2)
+            welcome_rem_usd = round(welcome_rem_usd, 2)
+
             return {
                 "pool": "paid_gemini_api",
                 "title": "Google Cloud / Gemini 赠金池",
@@ -394,9 +423,12 @@ def _probe_paid_api(db: FleetDB) -> dict[str, Any]:
                     "used_usd": used,
                     "remaining_usd": rem,
                     "budget_usd": orig,
+                    "ai_eligible_remaining_usd": ai_rem_usd,
+                    "ai_eligible_original_usd": ai_orig_usd,
+                    "welcome_cloud_remaining_usd": welcome_rem_usd,
                     "remaining_native": rem_native,
                     "earliest_grant": eg,
-                    "grants": gcp.get("grants") or [],
+                    "grants": grants_list,
                 },
             }
 
@@ -678,37 +710,60 @@ def collect_live_telemetry(
     use_privacy = secrets.fleet_privacy_mode if privacy is None else bool(privacy)
     db.set_meta("last_ai_hub", str(ai_hub))
 
+    wait_ev: threading.Event | None = None
+    is_leader = False
     with _CACHE_LOCK:
         entry = _CACHE_BY_PRIVACY.get(use_privacy)
         if not force and entry is not None and (time.time() - float(entry["ts"])) < TTL_SEC:
             return entry["cards"]
+        existing_ev = _INFLIGHT_BY_PRIVACY.get(use_privacy)
+        if existing_ev is not None and not force:
+            wait_ev = existing_ev
+        else:
+            wait_ev = threading.Event()
+            _INFLIGHT_BY_PRIVACY[use_privacy] = wait_ev
+            is_leader = True
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        f_agy = pool.submit(probe_antigravity_quotas, db, use_privacy)
-        f_colab = pool.submit(_probe_colab, db)
-        f_storage = pool.submit(_probe_storage, db, use_privacy)
-        f_flow = pool.submit(_probe_flow_genie, db, use_privacy)
+    if not is_leader and wait_ev is not None:
+        wait_ev.wait(timeout=20.0)
+        with _CACHE_LOCK:
+            entry = _CACHE_BY_PRIVACY.get(use_privacy)
+            if entry is not None:
+                return entry["cards"]
 
-        agy_cards, agy_meta = f_agy.result()
-        cards = [
-            *agy_cards,
-            f_colab.result(),
-            f_flow.result(),
-            f_storage.result(),
-            _probe_ai_studio(ai_hub),
-            _probe_paid_api(db),
-        ]
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            f_agy = pool.submit(probe_antigravity_quotas, db, use_privacy)
+            f_colab = pool.submit(_probe_colab, db)
+            f_storage = pool.submit(_probe_storage, db, use_privacy)
+            f_flow = pool.submit(_probe_flow_genie, db, use_privacy)
 
-    meta_out = {"lens": agy_meta.get("lens"), "powertools": agy_meta.get("powertools")}
-    with _CACHE_LOCK:
-        if force:
-            _CACHE_BY_PRIVACY.clear()
-        _CACHE_BY_PRIVACY[use_privacy] = {
-            "ts": time.time(),
-            "cards": cards,
-            "meta": meta_out,
-        }
-    return cards
+            agy_cards, agy_meta = f_agy.result()
+            cards = [
+                *agy_cards,
+                f_colab.result(),
+                f_flow.result(),
+                f_storage.result(),
+                _probe_ai_studio(ai_hub),
+                _probe_paid_api(db),
+            ]
+
+        meta_out = {"lens": agy_meta.get("lens"), "powertools": agy_meta.get("powertools")}
+        with _CACHE_LOCK:
+            if force:
+                _CACHE_BY_PRIVACY.clear()
+            _CACHE_BY_PRIVACY[use_privacy] = {
+                "ts": time.time(),
+                "cards": cards,
+                "meta": meta_out,
+            }
+        return cards
+    finally:
+        if is_leader:
+            with _CACHE_LOCK:
+                ev = _INFLIGHT_BY_PRIVACY.pop(use_privacy, None)
+                if ev is not None:
+                    ev.set()
 
 
 def invalidate_telemetry_cache() -> None:
@@ -750,9 +805,11 @@ def collect_cockpit_snapshot(
     advisor = build_burn_recommendations(cards, lens_stats=lens_stats, secrets=secrets)
     routing = compute_routing_verdict(cards, lens_stats=lens_stats, secrets=secrets)
     bridges = collect_bridge_statuses(secrets, force=force)
+    vertex_status = probe_vertex_adc_ready(secrets)
     capabilities = {
         "wakeup_cli": resolve_tool_bin("antigravity-usage") is not None,
         "gcp_sync_cli": _playwright_python() is not None and GCP_CREDITS_PROBE.exists(),
+        "vertex_adc": bool(vertex_status.get("ready")),
     }
     return {
         "plan_tier": secrets.plan_tier,
@@ -763,5 +820,6 @@ def collect_cockpit_snapshot(
         "bridges": bridges,
         "lens": lens_stats,
         "powertools": pt_stats,
+        "vertex": vertex_status,
         "capabilities": capabilities,
     }

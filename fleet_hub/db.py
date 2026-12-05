@@ -22,6 +22,38 @@ DEFAULT_POOLS: tuple[tuple[str, float, str], ...] = (
 )
 
 
+TASK_COLUMNS: frozenset[str] = frozenset(
+    {
+        "task_id",
+        "project",
+        "project_repo_path",
+        "title",
+        "source_file",
+        "content_sha256",
+        "raw_markdown",
+        "pool",
+        "zone",
+        "status",
+        "worktree_path",
+        "branch_name",
+        "base_sha",
+        "head_sha",
+        "diff_stat",
+        "verify_output",
+        "cost_summary",
+        "triage_json",
+        "revision_note",
+        "tg_message_id",
+        "conversation_id",
+        "delivery_filename",
+        "worker_type",
+        "output_summary",
+        "created_at",
+        "updated_at",
+    }
+)
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
@@ -43,7 +75,7 @@ class FleetDB:
         conn = sqlite3.connect(self.db_path, timeout=15.0)
         conn.row_factory = sqlite3.Row
         try:
-            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA busy_timeout=5000;")
             conn.execute("PRAGMA foreign_keys=ON;")
             with conn:
                 yield conn
@@ -52,6 +84,7 @@ class FleetDB:
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS tasks (
@@ -75,9 +108,16 @@ class FleetDB:
                     triage_json TEXT DEFAULT '',
                     revision_note TEXT DEFAULT '',
                     tg_message_id INTEGER DEFAULT 0,
+                    conversation_id TEXT DEFAULT '',
+                    delivery_filename TEXT DEFAULT '',
+                    worker_type TEXT DEFAULT 'antigravity',
+                    output_summary TEXT DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE INDEX IF NOT EXISTS idx_tasks_status_updated
+                ON tasks(status, updated_at DESC);
 
                 CREATE TABLE IF NOT EXISTS events (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -103,7 +143,53 @@ class FleetDB:
                 );
                 """
             )
+            self._migrate_tasks_columns(conn)
         self.ensure_month_pools()
+
+    def _migrate_tasks_columns(self, conn: sqlite3.Connection) -> None:
+        existing_cols = {
+            str(r["name"]) for r in conn.execute("PRAGMA table_info(tasks)").fetchall()
+        }
+        migrations = (
+            ("conversation_id", "TEXT DEFAULT ''"),
+            ("delivery_filename", "TEXT DEFAULT ''"),
+            ("worker_type", "TEXT DEFAULT 'antigravity'"),
+            ("output_summary", "TEXT DEFAULT ''"),
+        )
+        added = False
+        for col, ddl in migrations:
+            if col not in existing_cols:
+                conn.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
+                added = True
+        if added:
+            # Backfill conversation_id from historical DISPATCHED events
+            ev_rows = conn.execute(
+                "SELECT task_id, detail FROM events WHERE event_type = 'DISPATCHED' ORDER BY id DESC"
+            ).fetchall()
+            seen_conv: set[str] = set()
+            for r in ev_rows:
+                tid = str(r["task_id"] or "")
+                detail = str(r["detail"] or "")
+                if tid and tid not in seen_conv and "conversation_id=" in detail:
+                    cid = detail.split("conversation_id=", 1)[1].split()[0].strip()
+                    if cid:
+                        conn.execute(
+                            "UPDATE tasks SET conversation_id = ? WHERE task_id = ? AND (conversation_id IS NULL OR conversation_id = '')",
+                            (cid, tid),
+                        )
+                        seen_conv.add(tid)
+            # Backfill delivery_filename from meta task_delivery:*
+            meta_rows = conn.execute(
+                "SELECT key, value FROM meta WHERE key LIKE 'task_delivery:%'"
+            ).fetchall()
+            for mr in meta_rows:
+                tid = str(mr["key"])[len("task_delivery:") :]
+                fname = str(mr["value"] or "").strip()
+                if tid and fname:
+                    conn.execute(
+                        "UPDATE tasks SET delivery_filename = ? WHERE task_id = ? AND (delivery_filename IS NULL OR delivery_filename = '')",
+                        (fname, tid),
+                    )
 
     def ensure_month_pools(self, month: str | None = None) -> None:
         m = month or current_month()
@@ -149,6 +235,9 @@ class FleetDB:
             return [dict(r) for r in rows]
 
     def upsert_task(self, data: dict[str, Any]) -> None:
+        unknown = set(data.keys()) - TASK_COLUMNS
+        if unknown:
+            raise ValueError(f"Invalid task column(s): {sorted(unknown)}")
         ts = now_iso()
         with self._connect() as conn:
             existing = conn.execute("SELECT task_id FROM tasks WHERE task_id = ?", (data["task_id"],)).fetchone()
@@ -171,6 +260,9 @@ class FleetDB:
     def update_task_fields(self, task_id: str, **fields: Any) -> None:
         if not fields:
             return
+        unknown = set(fields.keys()) - TASK_COLUMNS
+        if unknown:
+            raise ValueError(f"Invalid task column(s): {sorted(unknown)}")
         fields["updated_at"] = now_iso()
         assigns = ", ".join(f"{k} = ?" for k in fields.keys())
         vals = list(fields.values()) + [task_id]

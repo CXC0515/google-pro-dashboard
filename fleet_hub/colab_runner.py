@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .config import LOGS_DIR, resolve_tool_bin, wrap_cmd
+from .config import LOGS_DIR, load_secrets, resolve_tool_bin, wrap_cmd
 
 _BAL_RE = re.compile(r"balance\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)", re.IGNORECASE)
 
@@ -111,6 +111,15 @@ def run_colab_job(
         }
 
     env = dict(os.environ)
+    try:
+        proxy = load_secrets().fleet_proxy.strip()
+        if proxy:
+            env.setdefault("HTTP_PROXY", proxy)
+            env.setdefault("HTTPS_PROXY", proxy)
+            env.setdefault("ALL_PROXY", proxy)
+            env.setdefault("NO_PROXY", "127.0.0.1,localhost")
+    except Exception:  # noqa: BLE001
+        pass
     cu_before = _probe_cu_balance(colab_bin, env=env)
     t0 = time.monotonic()
     exit_code = -1
@@ -121,10 +130,19 @@ def run_colab_job(
     stop_note = ""
 
     try:
-        proc = subprocess.run(run_cmd, capture_output=True, text=True, env=env)
-        exit_code = proc.returncode
-        run_stdout = proc.stdout
-        run_stderr = proc.stderr
+        for attempt in range(2):
+            proc = subprocess.run(run_cmd, capture_output=True, text=True, env=env)
+            exit_code = proc.returncode
+            run_stdout = proc.stdout
+            run_stderr = proc.stderr
+            if exit_code == 0:
+                break
+            combined = f"{run_stdout}\n{run_stderr}".lower()
+            if attempt == 0 and any(k in combined for k in ("connection was lost", "connection reset", "timed out")):
+                subprocess.run(stop_cmd, capture_output=True, text=True, timeout=25, env=env)
+                time.sleep(2.0)
+                continue
+            break
 
         if download_cmd is not None and exit_code == 0:
             dl_proc = subprocess.run(download_cmd, capture_output=True, text=True, env=env)
