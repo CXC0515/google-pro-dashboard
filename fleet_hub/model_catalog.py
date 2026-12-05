@@ -45,6 +45,15 @@ DEFAULT_PRICING: dict[str, ModelPricing] = {
     "gemini-2.5-pro": ModelPricing(1.25, 10.00),
 }
 
+TRIAGE_MODEL_OPTIONS: tuple[tuple[str, str, str], ...] = (
+    ("gemini-3.8-flash", "Gemini 3.8 Flash（推荐，高速省赠金）", "Gemini 3.8 Flash (Recommended)"),
+    ("gemini-3.5-flash", "Gemini 3.5 Flash（2.9s 极速最省）", "Gemini 3.5 Flash (Ultra Fast)"),
+    ("gemini-3.6-flash", "Gemini 3.6 Flash（3.3s）", "Gemini 3.6 Flash"),
+    ("gemini-3.7-flash", "Gemini 3.7 Flash（5.1s）", "Gemini 3.7 Flash"),
+    ("gemini-3-flash-preview", "Gemini 3 Flash Preview", "Gemini 3 Flash Preview"),
+    ("gemini-flash-latest", "Gemini Flash Latest（自动最新）", "Gemini Flash Latest"),
+)
+
 PAID_API_MODEL_OPTIONS: tuple[tuple[str, str, str], ...] = (
     ("gemini-4-neon", "Gemini 4 Neon（实测 4s，旗舰主力）", "Gemini 4 Neon (Flagship)"),
     ("gemini-4-hydrogen", "Gemini 4 Hydrogen（实测 4s）", "Gemini 4 Hydrogen"),

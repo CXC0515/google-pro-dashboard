@@ -31,7 +31,7 @@ from .cockpit_i18n import (
     _pick_lang,
 )
 from .config import RuntimeSecrets, redact_path
-from .model_catalog import PAID_API_MODEL_OPTIONS, VERTEX_MODEL_OPTIONS
+from .model_catalog import PAID_API_MODEL_OPTIONS, TRIAGE_MODEL_OPTIONS, VERTEX_MODEL_OPTIONS
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -831,18 +831,31 @@ def render_cockpit_page(
         ensure_ascii=False,
     ).replace("</", "<\\/")
 
-    cur_paid_model = str(runtime.gemini_triage_model or "gemini-3.8-flash").strip()
-    paid_known_ids = {m[0] for m in PAID_API_MODEL_OPTIONS}
-    paid_opts_list = [
-        f'<option value="{html.escape(mid)}"{" selected" if cur_paid_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+    cur_triage_model = str(runtime.gemini_triage_model or "gemini-3.8-flash").strip()
+    triage_known_ids = {m[0] for m in TRIAGE_MODEL_OPTIONS}
+    triage_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_triage_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+        for mid, lbl_zh, lbl_en in TRIAGE_MODEL_OPTIONS
+    ]
+    if cur_triage_model and cur_triage_model not in triage_known_ids:
+        triage_opts_list.insert(
+            0,
+            f'<option value="{html.escape(cur_triage_model)}" selected>{html.escape(cur_triage_model)}</option>',
+        )
+    triage_model_opts_html = "".join(triage_opts_list)
+
+    cur_audit_model = str(runtime.gemini_audit_model or "gemini-4-neon").strip()
+    audit_known_ids = {m[0] for m in PAID_API_MODEL_OPTIONS}
+    audit_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_audit_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
         for mid, lbl_zh, lbl_en in PAID_API_MODEL_OPTIONS
     ]
-    if cur_paid_model and cur_paid_model not in paid_known_ids:
-        paid_opts_list.insert(
+    if cur_audit_model and cur_audit_model not in audit_known_ids:
+        audit_opts_list.insert(
             0,
-            f'<option value="{html.escape(cur_paid_model)}" selected>{html.escape(cur_paid_model)}</option>',
+            f'<option value="{html.escape(cur_audit_model)}" selected>{html.escape(cur_audit_model)}</option>',
         )
-    paid_model_opts_html = "".join(paid_opts_list)
+    audit_model_opts_html = "".join(audit_opts_list)
 
     cur_vx_model = str(runtime.vertex_model or "gemini-3-flash-preview").strip()
     vx_known_ids = {m[0] for m in VERTEX_MODEL_OPTIONS}
@@ -1195,7 +1208,11 @@ def render_cockpit_page(
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_model'])}</label>
-        <select name="GEMINI_TRIAGE_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{paid_model_opts_html}</select>
+        <select name="GEMINI_TRIAGE_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{triage_model_opts_html}</select>
+      </div>
+      <div class="field">
+        <label>{html.escape('长文审计模型（AI Studio 付费 API）' if not is_en else 'Long-Context Audit Model (AI Studio Paid API)')}</label>
+        <select name="GEMINI_AUDIT_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{audit_model_opts_html}</select>
       </div>
       <div class="field">
         <label>{html.escape('Vertex AI 项目 ID（留空自动读 gcloud）' if not is_en else 'Vertex AI Project ID (auto from gcloud)')}</label>

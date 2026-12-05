@@ -348,7 +348,13 @@ class LocalWorkshop:
             + (f"\n以下是目标仓库共 {file_cnt} 个核心源码文件：\n{repo_ctx}" if repo_ctx else "")
         )
         if secrets.paid_api_enabled:
-            res = gemini_api_generate_content(full_prompt, secrets=secrets, db=self.db, timeout=90.0)
+            res = gemini_api_generate_content(
+                full_prompt,
+                secrets=secrets,
+                db=self.db,
+                model=secrets.gemini_audit_model,
+                timeout=90.0,
+            )
         else:
             res = vertex_generate_content(full_prompt, secrets=secrets, db=self.db, timeout=90.0)
         if not res.get("ok"):
