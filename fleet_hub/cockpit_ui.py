@@ -31,6 +31,7 @@ from .cockpit_i18n import (
     _pick_lang,
 )
 from .config import RuntimeSecrets, redact_path
+from .model_catalog import VERTEX_MODEL_OPTIONS
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -819,6 +820,19 @@ def render_cockpit_page(
         ensure_ascii=False,
     ).replace("</", "<\\/")
 
+    cur_vx_model = str(runtime.vertex_model or "gemini-3-flash-preview").strip()
+    vx_known_ids = {m[0] for m in VERTEX_MODEL_OPTIONS}
+    vx_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_vx_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+        for mid, lbl_zh, lbl_en in VERTEX_MODEL_OPTIONS
+    ]
+    if cur_vx_model and cur_vx_model not in vx_known_ids:
+        vx_opts_list.insert(
+            0,
+            f'<option value="{html.escape(cur_vx_model)}" selected>{html.escape(cur_vx_model)}</option>',
+        )
+    vertex_model_opts_html = "".join(vx_opts_list)
+
     return f"""<!doctype html>
 <html lang="{'en' if is_en else 'zh-CN'}">
 <head>
@@ -1165,7 +1179,7 @@ def render_cockpit_page(
       </div>
       <div class="field">
         <label>{html.escape('Vertex AI 模型' if not is_en else 'Vertex AI Model')}</label>
-        <input type="text" name="VERTEX_MODEL" value="{html.escape(runtime.vertex_model)}" placeholder="gemini-3-flash-preview" />
+        <select name="VERTEX_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{vertex_model_opts_html}</select>
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_proxy'])}</label>

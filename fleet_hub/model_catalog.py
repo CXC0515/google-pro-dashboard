@@ -31,9 +31,15 @@ DEFAULT_MODELS: dict[str, str] = {
 
 DEFAULT_PRICING: dict[str, ModelPricing] = {
     "gemini-3-flash-preview": ModelPricing(0.30, 2.50),
+    "gemini-3.1-pro-preview": ModelPricing(1.25, 10.00),
     "gemini-2.5-flash": ModelPricing(0.30, 2.50),
     "gemini-2.5-pro": ModelPricing(1.25, 10.00),
 }
+
+VERTEX_MODEL_OPTIONS: tuple[tuple[str, str, str], ...] = (
+    ("gemini-3-flash-preview", "Gemini 3 Flash Preview（高速省赠金）", "Gemini 3 Flash Preview (Fast)"),
+    ("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview（深度审计）", "Gemini 3.1 Pro Preview (Deep Audit)"),
+)
 
 
 def load_model_catalog(rules_path: str = "") -> dict[str, str]:
