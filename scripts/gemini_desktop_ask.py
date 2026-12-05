@@ -237,7 +237,24 @@ def ask_gemini_desktop(
 
     prev_clip = _pbpaste()
     _pbcopy("")
-    ok_cp, _, err_cp = _run_ad(["click", copy_refs[-1]], timeout=6.0)
+    ok_cp = False
+    err_cp = ""
+    for cp_try in range(4):
+        target_ref = copy_refs[-1]
+        ok_cp, _, err_cp = _run_ad(["click", target_ref], timeout=6.0)
+        if ok_cp:
+            break
+        if any(k in err_cp.lower() for k in ("offscreen", "not actionable", "visible")):
+            subprocess.run(["open", "-a", app], capture_output=True, timeout=6.0, check=False)
+            _run_ad(["scroll", "--app", app, "down", "--amount", "12"], timeout=5.0)
+            _run_ad(["press", "Page_Down"], timeout=4.0)
+            _run_ad(["press", "End"], timeout=4.0)
+            time.sleep(0.7)
+            refreshed = _find_button_refs(app, _COPY_LABELS)
+            if refreshed:
+                copy_refs = refreshed
+            continue
+        break
     if not ok_cp:
         _pbcopy(prev_clip)
         return {"ok": False, "error": f"Failed to click Copy button: {err_cp}"}
