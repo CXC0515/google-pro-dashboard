@@ -330,13 +330,16 @@ def run_daemon() -> None:
         while not stop_event.is_set():
             runtime = load_secrets()
             watched_files = [ai_hub / "_APPROVAL_CENTER.md", ai_hub / "_REGISTRY.md", ai_hub / "_GLOBAL_INBOX.md"]
-            watched_files.extend(ai_hub.glob("*/INBOX.md"))
+            try:
+                watched_files.extend(ai_hub.glob("*/INBOX.md"))
+            except OSError:
+                pass
 
             changed = False
             for f in watched_files:
                 try:
                     mtime = f.stat().st_mtime
-                except FileNotFoundError:
+                except OSError:
                     mtime = -1.0
                 key = str(f)
                 if last_mtimes.get(key) != mtime:

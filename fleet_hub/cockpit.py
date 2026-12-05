@@ -706,8 +706,12 @@ class CockpitServer:
                             if fname:
                                 self.db.set_meta(f"task_delivery:{tid}", fname)
                             break
-            if fname and (self.ai_hub / proj / "04_DELIVERY" / fname).is_file():
-                task_deliveries[tid] = fname
+            if fname:
+                try:
+                    if (self.ai_hub / proj / "04_DELIVERY" / fname).is_file():
+                        task_deliveries[tid] = fname
+                except OSError:
+                    pass
         return render_cockpit_page(
             runtime=runtime,
             csrf_token=csrf_token,

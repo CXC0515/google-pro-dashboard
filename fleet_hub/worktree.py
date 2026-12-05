@@ -27,9 +27,13 @@ def resolve_repo_map(ai_hub: Path) -> dict[str, dict[str, str]]:
     """Parse AI-Projects/_REGISTRY.md to map project names to local repo paths & metadata."""
     reg_file = ai_hub / "_REGISTRY.md"
     result: dict[str, dict[str, str]] = {}
-    if not reg_file.exists():
+    try:
+        if not reg_file.exists():
+            return result
+        lines = reg_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
         return result
-    for line in reg_file.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in lines:
         m = REGISTRY_ROW_RE.match(line.strip())
         if not m:
             continue

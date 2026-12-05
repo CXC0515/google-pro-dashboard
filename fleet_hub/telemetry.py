@@ -477,12 +477,15 @@ def _probe_ai_studio(ai_hub: Path) -> dict[str, Any]:
     reset_local = next_reset_pt.astimezone(local_tz).strftime("%H:%M")
 
     spec_packs = 0
-    if ai_hub.exists():
-        for sp in ai_hub.glob("*/specs/*"):
-            if sp.parent.parent.name.startswith("_"):
-                continue
-            if sp.is_dir():
-                spec_packs += 1
+    try:
+        if ai_hub.exists():
+            for sp in ai_hub.glob("*/specs/*"):
+                if sp.parent.parent.name.startswith("_"):
+                    continue
+                if sp.is_dir():
+                    spec_packs += 1
+    except OSError:
+        pass
 
     return {
         "pool": "ai_studio_daily",
