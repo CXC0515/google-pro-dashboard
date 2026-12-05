@@ -407,9 +407,19 @@ class LocalWorkshop:
         script_path = m.group(1)
         res = run_colab_job(script_path=script_path, gpu="L4", session_name=f"ws-{task_id[:16]}")
         if res.get("ok"):
+            self.deliveries_dir.mkdir(parents=True, exist_ok=True)
+            fname = f"{task_id}.md"
+            out_path = self.deliveries_dir / fname
+            out_body = (
+                f"# Colab L4 GPU 运行日志 (`{script_path}`)\n\n"
+                f"- 耗时: `{res.get('elapsed_sec', 0)}s` | CU 变化: `{res.get('cu_before')} -> {res.get('cu_after')}` | 自动关机: `{res.get('stopped')}`\n\n"
+                f"```text\n{str(res.get('stdout_tail') or '').strip()}\n```\n"
+            )
+            out_path.write_text(out_body, encoding="utf-8")
             self.db.update_task_fields(
                 task_id,
                 status="DONE",
+                delivery_filename=fname,
                 output_summary=str(res.get("stdout_tail") or "Colab 任务已完成并自动关机")[-400:],
                 cost_summary=f"colab:L4 ({res.get('elapsed_sec', 0)}s, CU={res.get('cu_delta', '?')})",
             )

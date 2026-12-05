@@ -669,16 +669,22 @@ class CockpitServer:
                         ok_c, msg_c = False, "请先输入任务标题或需求"
                     elif executor in ("auto", "gemini_desktop", "vertex_audit", "colab_gpu") or proj == "local":
                         local_repo = str((repo_map.get(proj) or {}).get("local_path") or "")
+                        turbo_on = cockpit.db.get_meta("turbo_low_risk_enabled", "0") == "1"
                         res_w = cockpit.workshop.enqueue_task(
                             title=title,
                             prompt=body_txt or title,
                             project=proj or "local",
                             repo_path=local_repo,
                             worker_type=executor,
-                            auto_start=True,
+                            auto_start=False,
                         )
-                        ok_c = bool(res_w.get("ok"))
-                        msg_c = str(res_w.get("message") or ("已入队后台执行" if ok_c else "派单失败"))
+                        tk_w = res_w.get("task") or {}
+                        if res_w.get("ok") and turbo_on and str(tk_w.get("zone") or "") == "GREEN":
+                            ok_d, msg_d = cockpit.workshop.dispatch_task(str(tk_w.get("task_id") or ""))
+                            ok_c, msg_c = ok_d, msg_d
+                        else:
+                            ok_c = bool(res_w.get("ok"))
+                            msg_c = str(res_w.get("message") or ("已入队待执行" if ok_c else "入队失败"))
                     elif proj not in repo_map:
                         ok_c, msg_c = False, f"未登记的项目: {proj}"
                     else:
