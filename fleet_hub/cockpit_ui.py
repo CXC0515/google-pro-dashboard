@@ -585,15 +585,30 @@ def render_cockpit_page(
         )
         if st in ("READY", "REVISION_REQUESTED", "FAILED"):
             run_glass_btn = _lg_blue_btn(html.escape("一键执行" if not is_en else "Run Now"), sm=True)
+            tk_worker = str(tk.get("worker_type") or "antigravity").strip().lower()
+            if tk_worker == "colab_gpu":
+                worker_ctrl = f'<span class="status-pill local">{html.escape("Colab L4")}</span><input type="hidden" name="model" value="colab" />'
+            elif tk_worker == "gemini_desktop":
+                worker_ctrl = f'<span class="status-pill local">{html.escape("Gemini 桌面" if not is_en else "Gemini App")}</span><input type="hidden" name="model" value="gemini_desktop" />'
+            elif tk_worker == "vertex_audit":
+                lbl_aud = ("AI Studio 审计" if runtime.paid_api_enabled else "Vertex AI 审计") if not is_en else ("AI Studio" if runtime.paid_api_enabled else "Vertex AI")
+                worker_ctrl = f'<span class="status-pill local">{html.escape(lbl_aud)}</span><input type="hidden" name="model" value="audit" />'
+            else:
+                worker_ctrl = (
+                    f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
+                    f'<option value="auto">{html.escape("Auto (按水位)" if not is_en else "Auto")}</option>'
+                    f'<option value="flash">{html.escape("Flash (省池)" if not is_en else "Flash")}</option>'
+                    f'<option value="pro">{html.escape("Pro (主力)" if not is_en else "Pro")}</option>'
+                    f'<option value="claude-opus-5-5">Claude Opus 5.5</option>'
+                    f'<option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>'
+                    f"</select>"
+                )
             action_cell = (
                 f'<div class="dispatch-cell-actions">'
                 f'<form method="POST" action="/api/dispatch-task" data-async="1" class="dispatch-row-form">'
                 f"{state_inputs}"
                 f'<input type="hidden" name="task_id" value="{html.escape(tid)}" />'
-                f'<select name="model" class="dispatch-model-sel" aria-label="{html.escape("模型档位" if not is_en else "Model tier")}">'
-                f'<option value="auto">Auto</option>'
-                f'<option value="flash">Flash</option>'
-                f'<option value="pro">Pro</option></select>'
+                f"{worker_ctrl}"
                 f"{run_glass_btn}"
                 f"</form>"
                 f"{preview_btn}"
