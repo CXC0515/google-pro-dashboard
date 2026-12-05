@@ -31,7 +31,7 @@ from .cockpit_i18n import (
     _pick_lang,
 )
 from .config import RuntimeSecrets, redact_path
-from .model_catalog import VERTEX_MODEL_OPTIONS
+from .model_catalog import PAID_API_MODEL_OPTIONS, VERTEX_MODEL_OPTIONS
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -820,6 +820,19 @@ def render_cockpit_page(
         ensure_ascii=False,
     ).replace("</", "<\\/")
 
+    cur_paid_model = str(runtime.gemini_triage_model or "gemini-3.8-flash").strip()
+    paid_known_ids = {m[0] for m in PAID_API_MODEL_OPTIONS}
+    paid_opts_list = [
+        f'<option value="{html.escape(mid)}"{" selected" if cur_paid_model == mid else ""}>{html.escape(lbl_en if is_en else lbl_zh)}</option>'
+        for mid, lbl_zh, lbl_en in PAID_API_MODEL_OPTIONS
+    ]
+    if cur_paid_model and cur_paid_model not in paid_known_ids:
+        paid_opts_list.insert(
+            0,
+            f'<option value="{html.escape(cur_paid_model)}" selected>{html.escape(cur_paid_model)}</option>',
+        )
+    paid_model_opts_html = "".join(paid_opts_list)
+
     cur_vx_model = str(runtime.vertex_model or "gemini-3-flash-preview").strip()
     vx_known_ids = {m[0] for m in VERTEX_MODEL_OPTIONS}
     vx_opts_list = [
@@ -1171,7 +1184,7 @@ def render_cockpit_page(
       </div>
       <div class="field">
         <label>{html.escape(t['lbl_model'])}</label>
-        <input type="text" name="GEMINI_TRIAGE_MODEL" value="{html.escape(runtime.gemini_triage_model)}" />
+        <select name="GEMINI_TRIAGE_MODEL" class="dispatch-model-sel" style="width:100%;height:38px;">{paid_model_opts_html}</select>
       </div>
       <div class="field">
         <label>{html.escape('Vertex AI 项目 ID（留空自动读 gcloud）' if not is_en else 'Vertex AI Project ID (auto from gcloud)')}</label>

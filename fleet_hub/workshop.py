@@ -18,7 +18,7 @@ from .agy_quota_probe import dispatch_task_to_antigravity
 from .colab_runner import run_colab_job
 from .config import DELIVERIES_DIR, HUB_ROOT, load_secrets
 from .db import FleetDB
-from .vertex_client import vertex_generate_content
+from .vertex_client import gemini_api_generate_content, vertex_generate_content
 from .worktree import _run_git, create_isolated_worktree
 
 VALID_WORKERS = ("auto", "antigravity", "gemini_desktop", "vertex_audit", "colab_gpu")
@@ -347,9 +347,12 @@ class LocalWorkshop:
             f"请作为资深系统架构师完成以下任务：\n\n{prompt}\n"
             + (f"\n以下是目标仓库共 {file_cnt} 个核心源码文件：\n{repo_ctx}" if repo_ctx else "")
         )
-        res = vertex_generate_content(full_prompt, secrets=secrets, timeout=90.0)
+        if secrets.paid_api_enabled:
+            res = gemini_api_generate_content(full_prompt, secrets=secrets, db=self.db, timeout=90.0)
+        else:
+            res = vertex_generate_content(full_prompt, secrets=secrets, db=self.db, timeout=90.0)
         if not res.get("ok"):
-            err = str(res.get("error") or "Vertex AI 调用失败")[:300]
+            err = str(res.get("error") or "长文审计调用失败")[:300]
             self.db.update_task_fields(task_id, status="FAILED", output_summary=err)
             self.db.add_event(task_id, "FAILED", err)
             return
@@ -360,14 +363,13 @@ class LocalWorkshop:
         text = str(res.get("text") or "").strip()
         out_path.write_text(text + "\n", encoding="utf-8")
         est_usd = float(res.get("estimated_usd") or 0.0)
-        if est_usd > 0:
-            self.db.increment_quota("paid_gemini_api", est_usd)
+        prov = str(res.get("provider") or "vertex")
         self.db.update_task_fields(
             task_id,
             status="DONE",
             delivery_filename=fname,
             output_summary=text[:400],
-            cost_summary=f"vertex:{res.get('model')} ({res.get('prompt_tokens', 0)}+{res.get('output_tokens', 0)} tok, ${est_usd:.4f})",
+            cost_summary=f"{prov}:{res.get('model')} ({res.get('prompt_tokens', 0)}+{res.get('output_tokens', 0)} tok, ${est_usd:.4f})",
         )
         self.db.add_event(task_id, "COMPLETED", f"vertex_audit saved {fname}")
 

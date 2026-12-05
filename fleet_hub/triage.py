@@ -10,6 +10,7 @@ import urllib.request
 from datetime import datetime
 from typing import Any
 
+from .budget_guard import check_budget_gate
 from .config import RuntimeSecrets
 from .db import FleetDB
 from .model_catalog import estimate_model_cost_usd
@@ -225,6 +226,12 @@ def triage_task(
     secrets: RuntimeSecrets,
 ) -> dict[str, Any]:
     result: dict[str, Any] | None = None
+    if secrets.paid_api_enabled or probe_vertex_adc_ready(secrets).get("ready"):
+        gate_ok, _gate_msg, _gate_meta = check_budget_gate(db, secrets, prompt_chars=len(raw_markdown) + len(context_md))
+        if not gate_ok:
+            fb = rule_based_triage(project, title, raw_markdown, context_md)
+            fb["mode"] = "budget_gate_zero_token_fallback"
+            return fb
     if secrets.paid_api_enabled:
         result = paid_api_triage(project, title, raw_markdown, context_md, secrets)
     elif probe_vertex_adc_ready(secrets).get("ready"):

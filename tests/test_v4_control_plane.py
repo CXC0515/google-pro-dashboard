@@ -16,10 +16,13 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
+from fleet_hub.budget_guard import check_budget_gate, reset_rate_limiter_for_tests
 from fleet_hub.cockpit import CockpitServer
+from fleet_hub.config import RuntimeSecrets
 from fleet_hub.db import FleetDB
 from fleet_hub.model_catalog import estimate_model_cost_usd, load_model_catalog
 from fleet_hub.state_bus import TelemetryBus
+from fleet_hub.vertex_client import gemini_api_generate_content
 from fleet_hub.workshop import LocalWorkshop, harvest_worktree_result, infer_worker_type
 
 
@@ -157,16 +160,19 @@ class V4ControlPlaneTests(unittest.TestCase):
 
             ws = LocalWorkshop(db, ai_hub, deliveries_dir=deliveries)
 
-            # 1) Vertex audit worker direct execution
-            fake_vertex = {
+            # 1) Audit worker routes to Paid API when configured (or Vertex ADC fallback)
+            fake_audit = {
                 "ok": True,
                 "text": "# Audit Report\nEverything looks clean.",
-                "model": "gemini-3-flash-preview",
+                "model": "gemini-4-neon",
+                "provider": "gemini_paid_api",
                 "prompt_tokens": 120,
                 "output_tokens": 30,
                 "estimated_usd": 0.0001,
             }
-            with mock.patch("fleet_hub.workshop.vertex_generate_content", return_value=fake_vertex):
+            with mock.patch("fleet_hub.workshop.gemini_api_generate_content", return_value=fake_audit), mock.patch(
+                "fleet_hub.workshop.vertex_generate_content", return_value=fake_audit
+            ):
                 res = ws.enqueue_task(
                     title="全仓代码审计",
                     prompt="请审计核心架构",
@@ -240,13 +246,27 @@ class V4ControlPlaneTests(unittest.TestCase):
             th = threading.Thread(target=srv.serve_forever, daemon=True)
             th.start()
             try:
-                # GET / renders Liquid Glass UI with integrated 4-worker selector & Vertex AI test button
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r1:
-                    self.assertEqual(r1.status, 200)
-                    html_home = r1.read().decode("utf-8")
-                    self.assertIn("liquid-glass", html_home)
-                    self.assertIn("vertex_audit", html_home)
-                    self.assertIn("/v1/actions/vertex-test", html_home)
+                fake_snap = {
+                    "plan_tier": "pro",
+                    "plan_monthly_usd": 19.99,
+                    "pools": [],
+                    "advisor": [],
+                    "routing": {"mode": "balanced", "headline_zh": "ok", "reason_zh": "ok"},
+                    "bridges": [],
+                    "lens": None,
+                    "powertools": None,
+                    "vertex": {"ready": True, "model": "gemini-3.8-flash"},
+                    "capabilities": {"wakeup_cli": False, "gcp_sync_cli": False, "vertex_adc": True},
+                }
+                with mock.patch("fleet_hub.cockpit.collect_cockpit_snapshot", return_value=fake_snap):
+                    # GET / renders Liquid Glass UI with integrated 4-worker selector, 11-model dropdown & Vertex test
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r1:
+                        self.assertEqual(r1.status, 200)
+                        html_home = r1.read().decode("utf-8")
+                        self.assertIn("liquid-glass", html_home)
+                        self.assertIn("vertex_audit", html_home)
+                        self.assertIn("gemini-4-neon", html_home)
+                        self.assertIn("/v1/actions/vertex-test", html_home)
 
                 # GET /v1/state
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/state", timeout=5) as rs:
@@ -270,6 +290,33 @@ class V4ControlPlaneTests(unittest.TestCase):
                 conn.close()
             finally:
                 srv.shutdown()
+
+    def test_budget_hard_gate_blocks_at_90_percent_and_oversized_prompt(self) -> None:
+        reset_rate_limiter_for_tests()
+        with tempfile.TemporaryDirectory() as tmp:
+            db = FleetDB(Path(tmp) / "fleet.sqlite")
+            sec = RuntimeSecrets(
+                gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest",
+                paid_api_monthly_usd=10.0,
+                paid_api_external_used_usd=9.05,
+            )
+            ok, msg, meta = check_budget_gate(db, sec, prompt_chars=100)
+            self.assertFalse(ok)
+            self.assertEqual(meta["reason"], "budget_exceeded")
+            self.assertIn("门禁拦截", msg)
+
+            # Ensure gemini_api_generate_content refuses BEFORE making any network call
+            with mock.patch("urllib.request.OpenerDirector.open") as mock_open:
+                res = gemini_api_generate_content("hello", secrets=sec, db=db)
+                self.assertFalse(res["ok"])
+                self.assertTrue(res.get("gated"))
+                mock_open.assert_not_called()
+
+            # Oversized prompt is also blocked
+            sec_ok = RuntimeSecrets(gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest", paid_api_monthly_usd=10.0)
+            ok_big, _, meta_big = check_budget_gate(db, sec_ok, prompt_chars=250_000)
+            self.assertFalse(ok_big)
+            self.assertEqual(meta_big["reason"], "prompt_too_large")
 
 
 if __name__ == "__main__":
