@@ -12,6 +12,8 @@ from typing import Any
 
 from .config import RuntimeSecrets
 from .db import FleetDB
+from .model_catalog import estimate_model_cost_usd
+from .vertex_client import probe_vertex_adc_ready, vertex_generate_content
 
 DEFAULT_RED_ZONE_KEYWORDS = (
     "pg_dump",
@@ -165,8 +167,7 @@ def paid_api_triage(
         usage = payload.get("usageMetadata", {})
         p_tok = int(usage.get("promptTokenCount", 0) or 0)
         o_tok = int(usage.get("candidatesTokenCount", 0) or 0)
-        # Gemini 2.5 Flash standard published blended rate estimate ($0.30/1M in, $2.50/1M out)
-        real_usd = (p_tok * 0.30 + o_tok * 2.50) / 1_000_000.0
+        real_usd = estimate_model_cost_usd(secrets.gemini_triage_model, p_tok, o_tok)
         parsed = json.loads(text)
         parsed["mode"] = f"paid_api:{secrets.gemini_triage_model}"
         parsed["estimated_usd"] = real_usd
@@ -179,6 +180,42 @@ def paid_api_triage(
         return fallback
 
 
+def vertex_api_triage(
+    project: str,
+    title: str,
+    raw_markdown: str,
+    context_md: str,
+    secrets: RuntimeSecrets,
+) -> dict[str, Any]:
+    """Call Vertex AI Gemini via ADC (draws from monthly GCP credits without AI Studio prepay gate)."""
+    prompt = (
+        "你是个人研发军团的参谋分诊官。请只输出 JSON，字段："
+        '{"pool":"agy_core|colab_cu|flow_credits|ai_studio_daily",'
+        '"zone":"GREEN|YELLOW|RED",'
+        '"summary":"不超过80字的中文执行摘要",'
+        '"red_zone_hits":["触发的红线关键词"],'
+        '"guardrails":["需注入给执行Agent的项目约束"]}\n\n'
+        f"项目：{project}\n标题：{title}\n\n"
+        f"--- CONTEXT.md 节选 ---\n{context_md[:2500]}\n\n"
+        f"--- INBOX 需求 ---\n{raw_markdown[:3500]}"
+    )
+    res = vertex_generate_content(prompt, secrets=secrets, json_mode=True, temperature=0.1, timeout=20.0)
+    if res.get("ok") and res.get("text"):
+        try:
+            parsed = json.loads(str(res["text"]))
+            if isinstance(parsed, dict):
+                parsed["mode"] = f"vertex_adc:{res.get('model')}"
+                parsed["estimated_usd"] = float(res.get("estimated_usd") or 0.0)
+                parsed["prompt_tokens"] = int(res.get("prompt_tokens") or 0)
+                parsed["output_tokens"] = int(res.get("output_tokens") or 0)
+                return parsed
+        except json.JSONDecodeError:
+            pass
+    fallback = rule_based_triage(project, title, raw_markdown, context_md)
+    fallback["mode"] = "zero_token_rules_fallback"
+    return fallback
+
+
 def triage_task(
     db: FleetDB,
     project: str,
@@ -187,8 +224,13 @@ def triage_task(
     context_md: str,
     secrets: RuntimeSecrets,
 ) -> dict[str, Any]:
+    result: dict[str, Any] | None = None
     if secrets.paid_api_enabled:
         result = paid_api_triage(project, title, raw_markdown, context_md, secrets)
+    elif probe_vertex_adc_ready(secrets).get("ready"):
+        result = vertex_api_triage(project, title, raw_markdown, context_md, secrets)
+
+    if result is not None:
         if result.get("estimated_usd", 0) > 0 or result.get("prompt_tokens", 0) > 0:
             db.increment_quota("paid_gemini_api", float(result.get("estimated_usd", 0)))
             calls = int(db.get_meta("paid_api_calls", "0") or 0) + 1

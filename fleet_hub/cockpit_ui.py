@@ -742,8 +742,9 @@ def render_cockpit_page(
     empty_placeholder = "未设置（留空不改）" if not is_en else "Not set (optional)"
     budget_val = f"{runtime.paid_api_monthly_usd:g}" if runtime.paid_api_monthly_usd > 0 else ""
 
+    notify_api_path = "/api/notify-test"
     test_alert_btn = (
-        f'<button type="button" class="btn" onclick="sendTestAlert(this, \'/api/notify-test\')">{ICONS["bell"]} {html.escape(t["btn_test_push"])}</button>'
+        f'<button type="button" class="btn" onclick="sendTestAlert(this, \'{notify_api_path}\')">{ICONS["bell"]} {html.escape(t["btn_test_push"])}</button>'
         if runtime.notify_enabled
         else ""
     )
@@ -793,6 +794,27 @@ def render_cockpit_page(
     needs_input_count = sum(1 for tk in others if str(tk.get("status") or "") == "NEEDS_INPUT")
     total_pending_tickets = len(awaiting) + len(red_pending) + needs_input_count
     nav_badge_html = f'<span class="nav-badge num">{total_pending_tickets}</span>' if total_pending_tickets else ""
+
+    pt_data_json = json.dumps(
+        {
+            "requests": list((powertools or {}).get("requests") or []),
+            "resets": pt_resets,
+            "planCost": plan_cost,
+            "privacy": bool(privacy),
+            "lang": use_lang,
+            "fallback": {
+                "all_tokens": int((lens or {}).get("all_tokens") or 0),
+                "input_tokens": int((lens or {}).get("input_tokens") or 0),
+                "output_tokens": int((lens or {}).get("output_tokens") or 0),
+                "cache_read_tokens": int((lens or {}).get("cache_read_tokens") or 0),
+                "cache_hit_pct": float((lens or {}).get("cache_hit_pct") or 0.0),
+                "all_calls": int((lens or {}).get("all_calls") or (lens or {}).get("d7_calls") or 0),
+                "d30_usd": float((lens or {}).get("d30_usd") or d7_usd or 0.0),
+                "by_model": list((lens or {}).get("by_model") or []),
+            },
+        },
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
 
     return f"""<!doctype html>
 <html lang="{'en' if is_en else 'zh-CN'}">
@@ -1165,23 +1187,7 @@ def render_cockpit_page(
 </dialog>
 
 <div id="ptTooltip" class="pt-tooltip num" role="tooltip" hidden></div>
-<script id="ptData" type="application/json">{json.dumps({
-    "requests": list((powertools or {}).get("requests") or []),
-    "resets": pt_resets,
-    "planCost": plan_cost,
-    "privacy": bool(privacy),
-    "lang": use_lang,
-    "fallback": {
-        "all_tokens": int((lens or {}).get("all_tokens") or 0),
-        "input_tokens": int((lens or {}).get("input_tokens") or 0),
-        "output_tokens": int((lens or {}).get("output_tokens") or 0),
-        "cache_read_tokens": int((lens or {}).get("cache_read_tokens") or 0),
-        "cache_hit_pct": float((lens or {}).get("cache_hit_pct") or 0.0),
-        "all_calls": int((lens or {}).get("all_calls") or (lens or {}).get("d7_calls") or 0),
-        "d30_usd": float((lens or {}).get("d30_usd") or d7_usd or 0.0),
-        "by_model": list((lens or {}).get("by_model") or []),
-    },
-}, ensure_ascii=False).replace("</", "<\\/")}</script>
+<script id="ptData" type="application/json">{pt_data_json}</script>
 <script>
 {js_block}
 </script>

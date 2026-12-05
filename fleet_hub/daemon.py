@@ -41,6 +41,7 @@ from .sanitizer import parse_inbox_sections, sanitize_gdoc_pointers, verify_task
 from .notifier import notify_awaiting_approval, send_notification
 from .telemetry import collect_cockpit_snapshot
 from .triage import check_monthly_harvesters, triage_task
+from .workshop import harvest_worktree_result
 from .worktree import create_isolated_worktree, resolve_repo_map
 from .cockpit import CockpitServer
 
@@ -97,13 +98,16 @@ def sync_dispatched_conversations(db: FleetDB) -> int:
             age_sec = 999.0
         if cur_st == "RUNNING" and age_sec < 6.0:
             continue
-        conv_id = ""
-        for ev in events_cache:
-            if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
-                detail = str(ev.get("detail") or "")
-                if "conversation_id=" in detail:
-                    conv_id = detail.split("conversation_id=", 1)[1].split()[0].strip()
-                    break
+        conv_id = str(rtask.get("conversation_id") or "").strip()
+        if not conv_id:
+            for ev in events_cache:
+                if ev.get("task_id") == tid and ev.get("event_type") == "DISPATCHED":
+                    detail = str(ev.get("detail") or "")
+                    if "conversation_id=" in detail:
+                        conv_id = detail.split("conversation_id=", 1)[1].split()[0].strip()
+                        if conv_id:
+                            db.update_task_fields(tid, conversation_id=conv_id)
+                        break
         if not conv_id:
             continue
         prog = inspect_conversation_progress(conv_id)
@@ -124,10 +128,14 @@ def sync_dispatched_conversations(db: FleetDB) -> int:
                 pass
             updated_count += 1
         elif prog == "DONE":
-            db.update_task_fields(tid, status="DONE")
             fname = extract_delivery_filename_from_transcript(conv_id)
             if fname:
                 db.set_meta(f"task_delivery:{tid}", fname)
+            harvested = harvest_worktree_result(db, rtask)
+            if not harvested:
+                db.update_task_fields(tid, status="DONE", delivery_filename=fname or "")
+            elif fname:
+                db.update_task_fields(tid, delivery_filename=fname)
             db.add_event(tid, "COMPLETED", f"conversation {conv_id[:8]} idle" + (f" file={fname}" if fname else ""))
             updated_count += 1
         elif prog == "RUNNING" and cur_st == "NEEDS_INPUT":
@@ -199,6 +207,7 @@ def scan_once(db: FleetDB, ai_hub: Path) -> dict[str, Any]:
                         db.update_task_fields(
                             item.task_id,
                             status="RUNNING",
+                            conversation_id=cid_disp,
                             cost_summary=f"turbo:flash:{cid_disp[:8]}" if cid_disp else "turbo:flash",
                         )
                         db.add_event(item.task_id, "DISPATCHED", f"model=flash conversation_id={cid_disp}")
@@ -313,58 +322,77 @@ def run_daemon() -> None:
     signal.signal(signal.SIGINT, _stop_handler)
 
     cockpit = CockpitServer(db, ai_hub, port=secrets.fleet_port)
+    cockpit.bus.start()
     http_thread = threading.Thread(target=cockpit.serve_forever, daemon=True, name="fleet-cockpit")
     http_thread.start()
 
     last_mtimes: dict[str, float] = {}
     last_scan_ts = 0.0
     last_warm_ts = 0.0
+    warm_lock = threading.Lock()
 
     def _bg_warm_cache() -> None:
+        if not warm_lock.acquire(blocking=False):
+            return
         try:
             collect_cockpit_snapshot(db, ai_hub, force=True)
         except Exception as exc:  # noqa: BLE001
             db.add_event("daemon", "TELEMETRY_WARM_ERROR", str(exc))
+        finally:
+            warm_lock.release()
 
     try:
         while not stop_event.is_set():
             runtime = load_secrets()
-            watched_files = [ai_hub / "_APPROVAL_CENTER.md", ai_hub / "_REGISTRY.md", ai_hub / "_GLOBAL_INBOX.md"]
-            try:
-                watched_files.extend(ai_hub.glob("*/INBOX.md"))
-            except OSError:
-                pass
-
-            changed = False
-            for f in watched_files:
-                try:
-                    mtime = f.stat().st_mtime
-                except OSError:
-                    mtime = -1.0
-                key = str(f)
-                if last_mtimes.get(key) != mtime:
-                    last_mtimes[key] = mtime
-                    changed = True
-
             now = time.time()
-            # Run full scan when a watched file changed, or every 60s for asset debounce / harvester check
-            if changed or (now - last_scan_ts >= 60.0):
+
+            if runtime.enable_drive_inbox:
+                watched_files = [ai_hub / "_APPROVAL_CENTER.md", ai_hub / "_REGISTRY.md", ai_hub / "_GLOBAL_INBOX.md"]
                 try:
-                    scan_once(db, ai_hub)
-                except Exception as exc:  # noqa: BLE001
-                    db.add_event("daemon", "SCAN_ERROR", str(exc))
-                last_scan_ts = now
+                    watched_files.extend(ai_hub.glob("*/INBOX.md"))
+                except OSError:
+                    pass
+
+                changed = False
+                for f in watched_files:
+                    try:
+                        mtime = f.stat().st_mtime
+                    except OSError:
+                        mtime = -1.0
+                    key = str(f)
+                    if last_mtimes.get(key) != mtime:
+                        last_mtimes[key] = mtime
+                        changed = True
+
+                if changed or (now - last_scan_ts >= 60.0):
+                    try:
+                        scan_once(db, ai_hub)
+                    except Exception as exc:  # noqa: BLE001
+                        db.add_event("daemon", "SCAN_ERROR", str(exc))
+                    last_scan_ts = now
+                else:
+                    try:
+                        sync_dispatched_conversations(db)
+                    except Exception as exc:  # noqa: BLE001
+                        db.add_event("daemon", "SYNC_ERROR", str(exc))
             else:
                 try:
-                    sync_dispatched_conversations(db)
+                    if sync_dispatched_conversations(db) > 0:
+                        cockpit.bus.publish("tasks_updated", {})
                 except Exception as exc:  # noqa: BLE001
                     db.add_event("daemon", "SYNC_ERROR", str(exc))
+                if now - last_scan_ts >= 60.0:
+                    try:
+                        check_scheduled_wakeup(db, ai_hub=ai_hub)
+                    except Exception as exc:  # noqa: BLE001
+                        db.add_event("daemon", "WAKEUP_CHECK_ERROR", str(exc))
+                    last_scan_ts = now
 
-            # Pre-warm live telemetry cache in background every 150s so web/bot /api/state stays <15ms
             if now - last_warm_ts >= 150.0:
                 last_warm_ts = now
                 threading.Thread(target=_bg_warm_cache, daemon=True, name="fleet-warm").start()
 
             stop_event.wait(float(runtime.scan_interval_sec))
     finally:
+        cockpit.bus.stop()
         cockpit.shutdown()

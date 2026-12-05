@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
+import queue
 import re
 import subprocess
 import sys
@@ -14,8 +16,18 @@ from pathlib import Path
 from typing import Any
 
 LG_STATIC_DIR = Path(__file__).resolve().parent / "static" / "lg"
-_SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css)$")
+V4_STATIC_DIR = Path(__file__).resolve().parent / "static" / "v4"
+_SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(js|css|html)$")
 _SAFE_DELIVERY_SEG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+MAX_BODY_BYTES = 65536
+
+
+class _BodyTooLargeError(Exception):
+    pass
+
+
+class _BadBodyError(Exception):
+    pass
 _DELIVERY_MIMES: dict[str, str] = {
     ".html": "text/html; charset=utf-8",
     ".htm": "text/html; charset=utf-8",
@@ -38,8 +50,11 @@ from .cockpit_ui import render_cockpit_page
 from .config import load_secrets, save_settings_patch
 from .db import FleetDB
 from .notifier import send_test_message
+from .state_bus import TelemetryBus
 from .telemetry import collect_cockpit_snapshot, invalidate_telemetry_cache, sync_gcp_credits_live
 from .updater import check_for_updates, perform_self_update
+from .vertex_client import vertex_generate_content
+from .workshop import LocalWorkshop
 from .worktree import approve_task, request_revision, resolve_repo_map
 
 NUMERIC_SETTINGS = (
@@ -52,8 +67,12 @@ NUMERIC_SETTINGS = (
 TEXT_SETTINGS = (
     "PLAN_TIER",
     "GEMINI_TRIAGE_MODEL",
+    "VERTEX_PROJECT_ID",
+    "VERTEX_LOCATION",
+    "VERTEX_MODEL",
     "FLEET_PROXY",
     "FLEET_NOTIFY_URLS",
+    "FLEET_ENABLE_DRIVE_INBOX",
 )
 SECRET_SETTINGS = (
     "GEMINI_PAID_API_KEY",
@@ -65,11 +84,20 @@ SECRET_SETTINGS = (
 class CockpitServer:
     """Thread-safe wrapper around ThreadingHTTPServer bound strictly to 127.0.0.1."""
 
-    def __init__(self, db: FleetDB, ai_hub: Path, port: int = 7788) -> None:
+    def __init__(
+        self,
+        db: FleetDB,
+        ai_hub: Path,
+        port: int = 7788,
+        bus: TelemetryBus | None = None,
+        workshop: LocalWorkshop | None = None,
+    ) -> None:
         self.db = db
         self.ai_hub = ai_hub
         self.port = port
         self.csrf_token = self.db.get_or_create_csrf_token()
+        self.bus = bus if bus is not None else TelemetryBus(db, ai_hub)
+        self.workshop = workshop if workshop is not None else LocalWorkshop(db, ai_hub, bus=self.bus)
         self._serving = False
         self.server = ThreadingHTTPServer(("127.0.0.1", port), self._make_handler())
 
@@ -126,19 +154,51 @@ class CockpitServer:
             def _read_body(self) -> str:
                 if "chunked" in (self.headers.get("Transfer-Encoding", "")).lower():
                     chunks: list[bytes] = []
+                    total = 0
                     while True:
-                        line = self.rfile.readline().strip()
+                        line = self.rfile.readline(256).strip()
                         if not line:
                             continue
-                        size = int(line.split(b";", 1)[0], 16)
+                        try:
+                            size = int(line.split(b";", 1)[0], 16)
+                        except ValueError as exc:
+                            raise _BadBodyError("invalid_chunk_size") from exc
+                        if size < 0:
+                            raise _BadBodyError("negative_chunk_size")
                         if size == 0:
-                            self.rfile.readline()
+                            self.rfile.readline(256)
                             break
+                        if total + size > MAX_BODY_BYTES:
+                            raise _BodyTooLargeError("payload_too_large")
                         chunks.append(self.rfile.read(size))
-                        self.rfile.readline()
+                        total += size
+                        self.rfile.readline(256)
                     return b"".join(chunks).decode("utf-8", errors="replace")
-                length = int(self.headers.get("Content-Length", "0") or 0)
-                return self.rfile.read(min(length, 65536)).decode("utf-8", errors="replace")
+                try:
+                    length = int(self.headers.get("Content-Length", "0") or 0)
+                except ValueError as exc:
+                    raise _BadBodyError("invalid_content_length") from exc
+                if length > MAX_BODY_BYTES:
+                    raise _BodyTooLargeError("payload_too_large")
+                return self.rfile.read(max(0, length)).decode("utf-8", errors="replace")
+
+            def _send_static_file(self, target: Path, ctype: str, cache_control: str = "no-cache") -> None:
+                st = target.stat()
+                etag = f'W/"{st.st_mtime_ns}-{st.st_size}"'
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                raw = target.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", cache_control)
+                self.end_headers()
+                self.wfile.write(raw)
 
             def do_GET(self) -> None:
                 parsed = urllib.parse.urlparse(self.path)
@@ -191,6 +251,80 @@ class CockpitServer:
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     self.wfile.write(raw_bytes)
+                    return
+
+                if parsed.path == "/v4":
+                    target = (V4_STATIC_DIR / "index.html").resolve()
+                    if target.is_file():
+                        self._send_static_file(target, "text/html; charset=utf-8", cache_control="no-cache")
+                        return
+                    self._send_json(404, {"error": "v4_not_found"})
+                    return
+
+                if parsed.path.startswith("/assets/v4/"):
+                    fname = parsed.path[len("/assets/v4/") :]
+                    if _SAFE_ASSET_RE.match(fname):
+                        target = (V4_STATIC_DIR / fname).resolve()
+                        if target.parent == V4_STATIC_DIR.resolve() and target.is_file():
+                            ctype = (
+                                "text/css; charset=utf-8"
+                                if fname.endswith(".css")
+                                else ("text/html; charset=utf-8" if fname.endswith(".html") else "application/javascript; charset=utf-8")
+                            )
+                            self._send_static_file(target, ctype, cache_control="no-cache")
+                            return
+                    self._send_json(404, {"error": "asset_not_found"})
+                    return
+
+                if parsed.path == "/v1/state":
+                    runtime = load_secrets()
+                    snap = cockpit.bus.get_snapshot(ensure_warm=False)
+                    snap["csrf"] = cockpit.db.get_or_create_csrf_token()
+                    snap["tasks"] = cockpit.db.list_tasks(limit=60)
+                    snap["settings"] = {
+                        "plan_tier": runtime.plan_tier,
+                        "vertex_project_id": runtime.vertex_project_id,
+                        "vertex_location": runtime.vertex_location,
+                        "vertex_model": runtime.vertex_model,
+                        "fleet_proxy": runtime.fleet_proxy,
+                        "fleet_notify_urls": runtime.fleet_notify_urls,
+                        "enable_drive_inbox": runtime.enable_drive_inbox,
+                    }
+                    self._send_json(200, snap)
+                    return
+
+                if parsed.path == "/v1/tasks":
+                    self._send_json(200, {"ok": True, "tasks": cockpit.db.list_tasks(limit=80)})
+                    return
+
+                if parsed.path.startswith("/v1/delivery/"):
+                    tid = urllib.parse.unquote(parsed.path[len("/v1/delivery/") :]).strip()
+                    ok_d, fname_d, content_d = cockpit.workshop.read_delivery(tid)
+                    self._send_json(200 if ok_d else 404, {"ok": ok_d, "filename": fname_d, "content": content_d})
+                    return
+
+                if parsed.path == "/v1/stream":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Connection", "keep-alive")
+                    self.end_headers()
+                    q = cockpit.bus.subscribe()
+                    try:
+                        self.wfile.write(b": connected\n\n")
+                        self.wfile.flush()
+                        while cockpit._serving:
+                            try:
+                                frame = q.get(timeout=15.0)
+                                self.wfile.write(frame.encode("utf-8"))
+                                self.wfile.flush()
+                            except queue.Empty:
+                                self.wfile.write(b": heartbeat\n\n")
+                                self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        pass
+                    finally:
+                        cockpit.bus.unsubscribe(q)
                     return
 
                 if parsed.path == "/api/health":
@@ -277,7 +411,14 @@ class CockpitServer:
                         self._redirect("/?ok=0&msg=" + urllib.parse.quote("非法请求来源"))
                     return
 
-                raw_body = self._read_body()
+                try:
+                    raw_body = self._read_body()
+                except _BodyTooLargeError:
+                    self._send_json(413, {"ok": False, "error": "payload_too_large"})
+                    return
+                except _BadBodyError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
                 if is_json:
                     try:
                         form = json.loads(raw_body)
@@ -331,6 +472,85 @@ class CockpitServer:
                     "/api/self-update",
                 ):
                     cockpit.db.increment_meta_int("cockpit_user_ops")
+
+                if parsed.path == "/v1/tasks/enqueue":
+                    res = cockpit.workshop.enqueue_task(
+                        title=str(form.get("title") or ""),
+                        prompt=str(form.get("prompt") or ""),
+                        project=str(form.get("project") or ""),
+                        repo_path=str(form.get("repo_path") or ""),
+                        worker_type=str(form.get("worker_type") or "auto"),
+                        model=str(form.get("model") or "auto"),
+                        auto_start=bool(form.get("auto_start", True)),
+                    )
+                    self._send_json(200 if res.get("ok") else 400, res)
+                    return
+
+                if parsed.path == "/v1/tasks/dispatch":
+                    ok_d, msg_d = cockpit.workshop.dispatch_task(
+                        str(form.get("task_id") or "").strip(),
+                        model=str(form.get("model") or "auto"),
+                    )
+                    self._send_json(200 if ok_d else 400, {"ok": ok_d, "message": msg_d})
+                    return
+
+                if parsed.path == "/v1/tasks/merge":
+                    tid_m = str(form.get("task_id") or "").strip()
+                    ok_m, msg_m = approve_task(cockpit.db, cockpit.ai_hub, tid_m)
+                    if ok_m:
+                        cockpit.bus.publish("tasks_updated", {"task_id": tid_m, "status": "MERGED"})
+                    self._send_json(200 if ok_m else 400, {"ok": ok_m, "message": msg_m})
+                    return
+
+                if parsed.path == "/v1/tasks/discard":
+                    ok_dc, msg_dc = cockpit.workshop.discard_task(str(form.get("task_id") or "").strip())
+                    self._send_json(200 if ok_dc else 400, {"ok": ok_dc, "message": msg_dc})
+                    return
+
+                if parsed.path == "/v1/actions/refresh":
+                    invalidate_telemetry_cache()
+                    cockpit.bus.refresh_now(async_run=True)
+                    self._send_json(200, {"ok": True, "message": "已触发全池异步刷新"})
+                    return
+
+                if parsed.path == "/v1/actions/wakeup":
+                    ok_w, msg_w = run_wakeup_trigger()
+                    if ok_w:
+                        cockpit.bus.refresh_now(names=("antigravity",), async_run=True)
+                    self._send_json(200 if ok_w else 400, {"ok": ok_w, "message": msg_w})
+                    return
+
+                if parsed.path == "/v1/actions/sync-gcp":
+                    ok_g, msg_g, parsed_g = sync_gcp_credits_live(cockpit.db)
+                    if ok_g:
+                        cockpit.bus.refresh_now(names=("paid_api",), async_run=True)
+                    self._send_json(200 if ok_g else 400, {"ok": ok_g, "message": msg_g, "data": parsed_g})
+                    return
+
+                if parsed.path == "/v1/actions/vertex-test":
+                    t0 = time.monotonic()
+                    res_v = vertex_generate_content(
+                        "Reply with exactly: OK",
+                        secrets=load_secrets(),
+                        timeout=20.0,
+                    )
+                    ms = int((time.monotonic() - t0) * 1000)
+                    if res_v.get("ok"):
+                        msg_v = (
+                            f"Vertex AI 实测成功 ({res_v.get('model')} / {ms}ms / "
+                            f"{res_v.get('prompt_tokens', 0)}+{res_v.get('output_tokens', 0)} tok)"
+                        )
+                        self._send_json(200, {"ok": True, "message": msg_v, "data": res_v})
+                    else:
+                        self._send_json(400, {"ok": False, "message": str(res_v.get("error") or "Vertex AI 测试失败")})
+                    return
+
+                if parsed.path == "/v1/settings":
+                    ok_s, msg_s = cockpit.apply_settings_form(form)
+                    if ok_s:
+                        cockpit.bus.refresh_now(async_run=True)
+                    self._send_json(200 if ok_s else 400, {"ok": ok_s, "message": msg_s})
+                    return
 
                 if parsed.path == "/api/refresh-telemetry":
                     invalidate_telemetry_cache()
@@ -564,6 +784,7 @@ class CockpitServer:
                             cockpit.db.update_task_fields(
                                 task_id,
                                 status="RUNNING",
+                                conversation_id=conv_id,
                                 cost_summary=f"dispatched:{use_m}:{conv_id[:8]}" if conv_id else f"dispatched:{use_m}",
                             )
                             cockpit.db.add_event(task_id, "DISPATCHED", f"model={use_m} conversation_id={conv_id}")

@@ -343,8 +343,14 @@ def compute_routing_verdict(
 ) -> dict[str, Any]:
     """Produce a deterministic, zero-token routing verdict for native Antigravity and UI."""
     from .config import load_secrets
+    from .model_catalog import load_model_catalog
 
     runtime = secrets if secrets is not None else load_secrets()
+    models = load_model_catalog(getattr(runtime, "rules_path", ""))
+    m_coding_claude = models["coding_claude"]
+    m_triage_claude = models["triage_claude"]
+    m_coding_gemini = models["coding_gemini"]
+    m_triage_gemini = models["triage_gemini"]
     plan_label = "AI Ultra" if getattr(runtime, "plan_tier", "pro") == "ultra" else "AI Pro"
     plan_monthly_usd = max(1.0, float(getattr(runtime, "plan_monthly_usd", 19.99) or 19.99))
 
@@ -385,8 +391,8 @@ def compute_routing_verdict(
         and (gem_wk_val is None or gem_wk_val >= 45.0)
     ):
         mode = "balanced"
-        coding_model = "antigravity/claude-opus-5-5"
-        triage_model = "antigravity/gemini-4-neon"
+        coding_model = m_coding_claude
+        triage_model = m_coding_gemini
         if gem_wk_val is not None or c5_wk_val is not None:
             gem_zh = _fmt_dual_zh(gem_5h_val, gem_wk_val, gem_eff_val)
             c5_zh = _fmt_dual_zh(c5_5h_val, c5_wk_val, c5_eff_val)
@@ -403,8 +409,8 @@ def compute_routing_verdict(
             reason_en = "Both Gemini 4 and Claude 5.5 refresh every 5 hours independently."
     elif c5_eff_val is not None and c5_eff_val >= 40.0 and (gem_wk_val is None or gem_wk_val < 55.0):
         mode = "5h_harvest"
-        coding_model = "antigravity/claude-opus-5-5"
-        triage_model = "antigravity/claude-sonnet-5-5"
+        coding_model = m_coding_claude
+        triage_model = m_triage_claude
         gem_txt = f"{gem_wk_val:.1f}%" if gem_wk_val is not None else "n/a"
         c5_disp = c5_5h_val if c5_5h_val is not None else c5_eff_val
         headline_zh = f"优先切入 Claude 5.5 5h 滚动池（当前 {c5_disp:.0f}% 空转 · Gemini 周池 {gem_txt}）"
@@ -413,8 +419,8 @@ def compute_routing_verdict(
         reason_en = "5h rolling quota resets multiple times daily without touching Gemini Weekly; route coding threads to Claude 5.5."
     elif c5_wk_val is not None and c5_wk_val < 25.0 and gem_eff_val is not None and gem_eff_val >= 35.0:
         mode = "balanced"
-        coding_model = "antigravity/gemini-4-neon"
-        triage_model = "antigravity/gemini-3.8-flash"
+        coding_model = m_coding_gemini
+        triage_model = m_triage_gemini
         gem_zh = _fmt_dual_zh(gem_5h_val, gem_wk_val, gem_eff_val)
         gem_en = _fmt_dual_en(gem_5h_val, gem_wk_val, gem_eff_val)
         headline_zh = f"保护 Claude 周池（仅剩 {c5_wk_val:.1f}%）· 主力切回 Gemini 4 ({gem_zh})"
@@ -423,8 +429,8 @@ def compute_routing_verdict(
         reason_en = "Claude 5.5 weekly budget is running low; shift threads to Gemini 4 to avoid hitting the 7-day cap."
     elif c5_eff_val is not None and c5_eff_val >= 25.0:
         mode = "balanced"
-        coding_model = "antigravity/claude-opus-5-5"
-        triage_model = "antigravity/claude-sonnet-5-5"
+        coding_model = m_coding_claude
+        triage_model = m_triage_claude
         gem_txt = f"{gem_wk_val:.1f}%" if gem_wk_val is not None else (f"{gem_eff_val:.1f}%" if gem_eff_val is not None else None)
         headline_zh = f"双池均衡（Claude 5h {c5_5h_val:.0f}% · Gemini 周池 {gem_txt}）" if gem_txt is not None else f"5h 滚动池可用 ({c5_5h_val:.0f}%)"
         headline_en = f"Balanced Pools (Claude 5h {c5_5h_val:.0f}% · Gemini Weekly {gem_txt})" if gem_txt is not None else f"Claude 5h Active ({c5_5h_val:.0f}%)"
@@ -432,16 +438,16 @@ def compute_routing_verdict(
         reason_en = "Use Claude 5.5 5h for coding/reviews; reserve Gemini 4 Weekly for deep long-context synthesis."
     elif gem_eff_val is not None and gem_eff_val < 20.0:
         mode = "conserve_weekly"
-        coding_model = "antigravity/gemini-3.8-flash"
-        triage_model = "antigravity/gemini-3.8-flash"
+        coding_model = m_triage_gemini
+        triage_model = m_triage_gemini
         headline_zh = f"主池警戒（Gemini 仅剩 {gem_eff_val:.1f}%）· 建议切轻量 Flash / Batch API 或等待 5h 重置"
         headline_en = f"Primary Pool Low ({gem_eff_val:.1f}%) · Prefer Gemini 3.8 Flash / Paid Batch or Wait 5h Reset"
         reason_zh = "Gemini 与 5h 池当前余量均偏低；轻量任务切 Flash，批处理可走 Paid Batch 或等待下一轮 5h 窗口。"
         reason_en = "Both Antigravity buckets are constrained; route lightweight triage to Flash or bulk evals to Batch API until the next 5h reset."
     else:
         mode = "balanced"
-        coding_model = "antigravity/gemini-4-neon"
-        triage_model = "antigravity/gemini-3.8-flash"
+        coding_model = m_coding_gemini
+        triage_model = m_triage_gemini
         headline_zh = "使用 Gemini 4 主池（5h 池冷却中）"
         headline_en = "Use Gemini 4 Primary Pool (Claude 5h cooling)"
         reason_zh = "Claude 5h 滚动池当前余量较少，重度架构可暂用 Gemini 4 主池并留意重置倒计时。"
