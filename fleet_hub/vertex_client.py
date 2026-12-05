@@ -182,7 +182,7 @@ def vertex_generate_content(
     p_tok = int(usage.get("promptTokenCount") or 0)
     o_tok = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
     est_usd = estimate_model_cost_usd(use_model, p_tok, o_tok)
-    record_paid_api_usage(db, est_usd, p_tok, o_tok)
+    record_paid_api_usage(db, est_usd, p_tok, o_tok, secrets=secrets)
     return {
         "ok": True,
         "text": text,
@@ -246,7 +246,7 @@ def gemini_api_generate_content(
     p_tok = int(usage.get("promptTokenCount") or 0)
     o_tok = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
     est_usd = estimate_model_cost_usd(use_model, p_tok, o_tok)
-    record_paid_api_usage(db, est_usd, p_tok, o_tok)
+    record_paid_api_usage(db, est_usd, p_tok, o_tok, secrets=secrets)
     return {
         "ok": True,
         "text": text,

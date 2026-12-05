@@ -291,32 +291,57 @@ class V4ControlPlaneTests(unittest.TestCase):
             finally:
                 srv.shutdown()
 
-    def test_budget_hard_gate_blocks_at_90_percent_and_oversized_prompt(self) -> None:
+    def test_budget_hard_gate_tiered_alerts_and_95_percent_stop(self) -> None:
         reset_rate_limiter_for_tests()
         with tempfile.TemporaryDirectory() as tmp:
             db = FleetDB(Path(tmp) / "fleet.sqlite")
-            sec = RuntimeSecrets(
-                gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest",
-                paid_api_monthly_usd=10.0,
-                paid_api_external_used_usd=9.05,
-            )
-            ok, msg, meta = check_budget_gate(db, sec, prompt_chars=100)
-            self.assertFalse(ok)
-            self.assertEqual(meta["reason"], "budget_exceeded")
-            self.assertIn("门禁拦截", msg)
+            with mock.patch("fleet_hub.budget_guard._notify_budget_alert") as mock_notify:
+                # 50% -> allowed + fires 50% alert once (deduplicated on 2nd call)
+                sec_50 = RuntimeSecrets(
+                    gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest",
+                    paid_api_monthly_usd=10.0,
+                    paid_api_external_used_usd=5.2,
+                )
+                ok50, _, meta50 = check_budget_gate(db, sec_50, prompt_chars=100)
+                self.assertTrue(ok50)
+                self.assertEqual(meta50["alerts_fired"], [50])
+                ok50_2, _, meta50_2 = check_budget_gate(db, sec_50, prompt_chars=100)
+                self.assertTrue(ok50_2)
+                self.assertEqual(meta50_2["alerts_fired"], [])
 
-            # Ensure gemini_api_generate_content refuses BEFORE making any network call
-            with mock.patch("urllib.request.OpenerDirector.open") as mock_open:
-                res = gemini_api_generate_content("hello", secrets=sec, db=db)
-                self.assertFalse(res["ok"])
-                self.assertTrue(res.get("gated"))
-                mock_open.assert_not_called()
+                # 90% -> still allowed, fires 80% + 90% alerts
+                sec_90 = RuntimeSecrets(
+                    gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest",
+                    paid_api_monthly_usd=10.0,
+                    paid_api_external_used_usd=9.1,
+                )
+                ok90, _, meta90 = check_budget_gate(db, sec_90, prompt_chars=100)
+                self.assertTrue(ok90)
+                self.assertEqual(meta90["alerts_fired"], [80, 90])
 
-            # Oversized prompt is also blocked
-            sec_ok = RuntimeSecrets(gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest", paid_api_monthly_usd=10.0)
-            ok_big, _, meta_big = check_budget_gate(db, sec_ok, prompt_chars=250_000)
-            self.assertFalse(ok_big)
-            self.assertEqual(meta_big["reason"], "prompt_too_large")
+                # 95% -> hard-blocked, 0 network calls, fires 95% stop alert
+                sec_95 = RuntimeSecrets(
+                    gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest",
+                    paid_api_monthly_usd=10.0,
+                    paid_api_external_used_usd=9.55,
+                )
+                ok95, msg95, meta95 = check_budget_gate(db, sec_95, prompt_chars=100)
+                self.assertFalse(ok95)
+                self.assertEqual(meta95["reason"], "budget_exceeded")
+                self.assertIn("95%", msg95)
+                self.assertGreaterEqual(mock_notify.call_count, 4)
+
+                with mock.patch("urllib.request.OpenerDirector.open") as mock_open:
+                    res = gemini_api_generate_content("hello", secrets=sec_95, db=db)
+                    self.assertFalse(res["ok"])
+                    self.assertTrue(res.get("gated"))
+                    mock_open.assert_not_called()
+
+                # Oversized prompt is also blocked
+                sec_ok = RuntimeSecrets(gemini_paid_api_key="AIzaFakeTestKeyOnlyForUnitTest", paid_api_monthly_usd=10.0)
+                ok_big, _, meta_big = check_budget_gate(db, sec_ok, prompt_chars=250_000)
+                self.assertFalse(ok_big)
+                self.assertEqual(meta_big["reason"], "prompt_too_large")
 
 
 if __name__ == "__main__":
