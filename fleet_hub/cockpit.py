@@ -235,9 +235,20 @@ class CockpitServer:
                         self._send_json(400, {"ok": False, "error": "invalid_delivery_path"})
                         return
                     proj_name, fname = parts
-                    delivery_root = (cockpit.ai_hub / proj_name / "04_DELIVERY").resolve()
-                    target = (delivery_root / fname).resolve()
-                    if target.parent != delivery_root or not target.is_file():
+                    target: Path | None = None
+                    local_root = cockpit.workshop.deliveries_dir.resolve()
+                    local_cand = (local_root / fname).resolve()
+                    if local_cand.parent == local_root and local_cand.is_file():
+                        target = local_cand
+                    else:
+                        try:
+                            delivery_root = (cockpit.ai_hub / proj_name / "04_DELIVERY").resolve()
+                            cloud_cand = (delivery_root / fname).resolve()
+                            if cloud_cand.parent == delivery_root and cloud_cand.is_file():
+                                target = cloud_cand
+                        except OSError:
+                            target = None
+                    if target is None:
                         self._send_json(404, {"ok": False, "error": "delivery_not_found"})
                         return
                     ctype = _DELIVERY_MIMES.get(target.suffix.lower())
@@ -903,7 +914,7 @@ class CockpitServer:
         for tk in others:
             tid = str(tk.get("task_id") or "")
             proj = str(tk.get("project") or "")
-            fname = self.db.get_meta(f"task_delivery:{tid}", "")
+            fname = str(tk.get("delivery_filename") or "").strip() or self.db.get_meta(f"task_delivery:{tid}", "")
             if not fname and str(tk.get("status") or "") in ("DONE", "MERGED"):
                 if ev_cache is None:
                     ev_cache = self.db.recent_events(limit=80)
@@ -917,11 +928,14 @@ class CockpitServer:
                                 self.db.set_meta(f"task_delivery:{tid}", fname)
                             break
             if fname:
-                try:
-                    if (self.ai_hub / proj / "04_DELIVERY" / fname).is_file():
-                        task_deliveries[tid] = fname
-                except OSError:
-                    pass
+                if (self.workshop.deliveries_dir / fname).is_file():
+                    task_deliveries[tid] = fname
+                else:
+                    try:
+                        if (self.ai_hub / proj / "04_DELIVERY" / fname).is_file():
+                            task_deliveries[tid] = fname
+                    except OSError:
+                        pass
         return render_cockpit_page(
             runtime=runtime,
             csrf_token=csrf_token,
