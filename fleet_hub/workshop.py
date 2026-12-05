@@ -316,7 +316,15 @@ class LocalWorkshop:
         fname = f"{task_id}.md"
         out_path = self.deliveries_dir / fname
         script = HUB_ROOT / "scripts" / "gemini_desktop_ask.py"
-        prompt = str(task.get("raw_markdown") or task.get("title") or "")
+        proj = str(task.get("project") or "").strip()
+        raw_prompt = str(task.get("raw_markdown") or task.get("title") or "").strip()
+        if proj and proj.lower() != "local" and "@google drive" not in raw_prompt.lower():
+            prompt = (
+                f"@Google Drive 请先参考我云端硬盘 AI-Projects/{proj}/00_CODEBASE_SNAPSHOT.md "
+                f"中的最新代码快照来回答以下问题：\n\n{raw_prompt}"
+            )
+        else:
+            prompt = raw_prompt
         cmd = [sys.executable, str(script), "--out", str(out_path)]
         if any(k in prompt.lower() for k in ("deep research", "深度调研")):
             cmd.append("--deep-research")
