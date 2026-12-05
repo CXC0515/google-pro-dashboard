@@ -220,7 +220,13 @@ class LocalWorkshop:
         if wt == "antigravity":
             return self._dispatch_antigravity(task, model=model)
 
-        self.db.update_task_fields(task_id, status="RUNNING", cost_summary=f"running:{wt}")
+        worker_label_map = {
+            "vertex_audit": "AI Studio 付费 API 审计" if load_secrets().paid_api_enabled else "Vertex AI 长文审计",
+            "gemini_desktop": "Gemini 桌面 0-Token 调研",
+            "colab_gpu": "Colab L4 GPU",
+        }
+        disp_worker = worker_label_map.get(wt, wt)
+        self.db.update_task_fields(task_id, status="RUNNING", cost_summary=f"running:{disp_worker}")
         self.db.add_event(task_id, "DISPATCHED", f"worker={wt}")
         self._notify_bus("tasks_updated", {"task_id": task_id, "status": "RUNNING"})
         threading.Thread(
@@ -229,7 +235,7 @@ class LocalWorkshop:
             daemon=True,
             name=f"worker-{wt}-{task_id[:12]}",
         ).start()
-        return True, f"已直接启动 {wt} 后台执行 ({task_id})"
+        return True, f"已启动「{disp_worker}」后台执行 ({task_id})"
 
     def _dispatch_antigravity(self, task: dict[str, Any], model: str = "auto") -> tuple[bool, str]:
         task_id = str(task["task_id"])
