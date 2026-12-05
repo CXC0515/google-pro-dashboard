@@ -236,7 +236,7 @@ class V4ControlPlaneTests(unittest.TestCase):
                 self.assertFalse(wt_dir.exists())
 
     def test_http_v4_static_etag_v1_state_and_chunked_limit(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = Path(tmp)
             db = FleetDB(root / "fleet.sqlite")
             ai_hub = root / "ai_hub"
