@@ -30,6 +30,10 @@ DEFAULT_MODELS: dict[str, str] = {
 }
 
 DEFAULT_PRICING: dict[str, ModelPricing] = {
+    "gemini-4-neon": ModelPricing(1.50, 12.00),
+    "gemini-3.8-flash": ModelPricing(0.30, 2.50),
+    "gemini-3.7-flash": ModelPricing(0.30, 2.50),
+    "gemini-3.5-flash": ModelPricing(0.25, 2.00),
     "gemini-3-flash-preview": ModelPricing(0.30, 2.50),
     "gemini-3.1-pro-preview": ModelPricing(1.25, 10.00),
     "gemini-2.5-flash": ModelPricing(0.30, 2.50),
@@ -37,8 +41,12 @@ DEFAULT_PRICING: dict[str, ModelPricing] = {
 }
 
 VERTEX_MODEL_OPTIONS: tuple[tuple[str, str, str], ...] = (
-    ("gemini-3-flash-preview", "Gemini 3 Flash Preview（高速省赠金）", "Gemini 3 Flash Preview (Fast)"),
-    ("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview（深度审计）", "Gemini 3.1 Pro Preview (Deep Audit)"),
+    ("gemini-3.8-flash", "Gemini 3.8 Flash（实测可用，主力高速）", "Gemini 3.8 Flash (Verified Fast)"),
+    ("gemini-4-neon", "Gemini 4 Neon（旗舰推理，高峰可能限流）", "Gemini 4 Neon (Flagship)"),
+    ("gemini-3.7-flash", "Gemini 3.7 Flash（实测可用）", "Gemini 3.7 Flash (Verified)"),
+    ("gemini-3.5-flash", "Gemini 3.5 Flash（实测 3s 极速）", "Gemini 3.5 Flash (Ultra Fast)"),
+    ("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview（实测可用，深度审计）", "Gemini 3.1 Pro Preview (Deep Audit)"),
+    ("gemini-3-flash-preview", "Gemini 3 Flash Preview（实测可用，稳定省赠金）", "Gemini 3 Flash Preview (Stable)"),
 )
 
 
