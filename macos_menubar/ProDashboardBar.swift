@@ -4,6 +4,8 @@ import Foundation
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var timer: Timer?
+    private var hasLoadedOnce = false
+    private var consecutiveFailures = 0
     private let baseURL = ProcessInfo.processInfo.environment["FLEET_URL"] ?? "http://127.0.0.1:7788"
     private let fleetBin: String = {
         if let env = ProcessInfo.processInfo.environment["FLEET_BIN"], !env.isEmpty {
@@ -92,12 +94,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func refreshState() {
         guard let url = URL(string: "\(baseURL)/api/state") else { return }
-        var req = URLRequest(url: url, timeoutInterval: 6.0)
+        var req = URLRequest(url: url, timeoutInterval: 20.0)
         req.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 if let err = err {
+                    self.consecutiveFailures += 1
+                    let nsErr = err as NSError
+                    // Keep last valid reading on transient timeout while probes refresh
+                    if self.hasLoadedOnce && nsErr.code == NSURLErrorTimedOut && self.consecutiveFailures < 3 {
+                        return
+                    }
                     self.setBarTitle("Pro 离线")
                     self.rebuildMenu(state: nil, errorText: err.localizedDescription)
                     return
@@ -108,6 +116,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.rebuildMenu(state: nil, errorText: "无法解析 /api/state")
                     return
                 }
+                self.hasLoadedOnce = true
+                self.consecutiveFailures = 0
                 self.updateFromState(obj)
             }
         }.resume()

@@ -1,232 +1,154 @@
-# Google AI Pro Dashboard (`Fleet-Hub v3.0 Pro Edition`)
+# Google AI Pro Dashboard (`Fleet-Hub v4.0`)
 
-> 一套面向 **Google AI Pro（$19.99/月）** 订阅者的本地算力监控与调度驾驶舱（基于 MIT 开源项目 [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) 改造，保留上游 MIT `LICENSE` 与 `PLAN_TIER=ultra` 向上兼容）。
+面向 **Google AI Pro（$19.99/月）** 订阅的本地算力监控与任务调度驾驶舱，运行在 `http://127.0.0.1:7788`。不依赖云端托管，不经过第三方代理，所有配置、账本和任务状态均保存在本地。
 
-[English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [iOS 27 视觉设计方案](./docs/UI-REDESIGN-IOS27.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md) | [V2 演进路线图](./docs/ROADMAP-V2.md)
-
-### 实机驾驶舱（iOS 27 Liquid Glass 深色模式，已开启 `?privacy=1` 脱敏）
+[English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md) | [视觉设计方案](./docs/UI-REDESIGN-IOS27.md)
 
 ![Google AI Pro Dashboard 实机界面](./docs/assets/cockpit-pro-ios27.png)
 
 ---
 
-## AI 一键部署 Prompt（直接复制给你的 AI 助手即可从 0 到 1 装好）
+## 1. 部署与启动
 
-把下面这段话直接发给你的 Antigravity / Claude Code / Codex，它会自动完成克隆、依赖检查、后台服务启动和菜单栏编译：
+### 交给 AI 助手安装（可直接复制，或供 Agent 读取执行）
 
 ```text
-请帮我部署并启动 https://github.com/CXC0515/google-pro-dashboard ：
-1. 克隆仓库到本地项目目录并确认本机 Python >= 3.11；
-2. 运行 `./scripts/bootstrap.sh --with-wheels --with-skills` 完成安装并注册后台服务（或运行 `pro service install && pro service restart`）；
-3. 如果本机是 macOS 且有 swiftc，运行 `./macos_menubar/build.sh --launch` 启动顶部菜单栏常驻小组件（其中 `G` 表示 Gemini 5h 池余量，`C` 表示 Claude 5h 池余量）；
-4. 执行 `pro doctor` 与 `python3 -m unittest discover -s tests -v` 验收，然后告诉我打开 http://127.0.0.1:7788 即可使用。
-5. 过程中如需要我登录 Google 账号（Colab / GCP / Flow）或点系统权限授权，停下来提示我操作。
+请部署并启动 https://github.com/CXC0515/google-pro-dashboard ：
+
+前置条件：
+- 本机 Python >= 3.11（macOS 或 Linux）。
+
+执行步骤：
+1. 克隆仓库并进入根目录。
+2. 运行 `./scripts/bootstrap.sh --with-wheels --with-skills` 安装依赖。
+3. 运行 `pro service install && pro service restart` 启动后台服务（若未配置全局 PATH，改用 `./bin/fleet`）。
+4. 若为 macOS 且存在 `swiftc`，运行 `./macos_menubar/build.sh --launch` 启动顶部菜单栏组件（`G` 为 Gemini 5h 余量，`C` 为 Claude 5h 余量）。
+5. 运行 `pro doctor` 和 `python3 -m unittest discover -s tests -v` 校验环境与单测，确认 `http://127.0.0.1:7788` 可访问后汇报结果。
+
+需要人工介入时暂停并提示：
+- 交互登录 Google 账号（Colab / GCP Billing / Flow）。
+- macOS 辅助功能或完全磁盘访问权限弹窗。
+- 填写可选的飞书、Telegram 等推送 Webhook 或 GCP 结算信息。
 ```
 
----
-
-## 1. 这是干什么的？
-
-订阅 Google AI Pro（$19.99/月）后，后台其实同时开通了多个**独立计费、互不抢额度**的算力池：
-- **本地 Antigravity 编程池**：主力写代码、多文件重构与测试（Gemini 与 Claude 各自拥有独立的 5h 滚动窗口 + 7d 周池）；
-- **Google Colab GPU**：每月 200 CU（约 100+ 小时 L4 显卡），适合跑重脚本、评测与批量渲染；
-- **Google Cloud 赠金**：每月 $10 官方账单抵扣额度，可用于付费 Gemini API、Vertex AI 或轻量云服务；
-- **AI Studio 网页端**：每日重置的独立免费百万上下文池，适合全量代码审阅、长文与音视频分析；
-- **Google Drive 云盘存储**与可选 **Flow 积分**。
-
-本项目在本地 `http://127.0.0.1:7788` 起一个零外部依赖的 **macOS 系统监控 × iOS 27 Liquid Glass** 网页驾驶舱，把所有池子的实时水位、回本倍数、调度决策、防空转脚本与审批流收进一屏。
-
----
-
-## 2. 界面上每个区域分别是什么？
-
-### 顶栏（悬浮液态玻璃控制岛）
-- **中间四段导航**：
-  - `总览`：日常看盘首屏，3 秒扫完所有算力水位与回本进度；
-  - `回本与调度`：14 天累计回本趋势曲线（含 `$19.99` 回本参考线与每日消耗柱状图）+ 一键算力调度台（Colab L4 派单、切号清缓存、Vertex AI 应急恢复、唤醒 5h 池与同步 GCP 赠金）；
-  - `任务审批`：展示后台 Agent 通过隔离 Git Worktree 提交上来的待合入工单与任务历史（未派发过后台工单时为空，属正常状态）；
-  - `系统与项目`：展示未接入的可选算力池激活命令、GCP 生效赠金到期明细、算力调度参谋建议，以及 `AI-Projects` 项目矩阵。
-- **右上角工具组**：刷新遥测（快捷键 `R`）、校准设置（快捷键 `S`）、隐私脱敏（`?privacy=1`，遮罩金额与路径）、中英切换（`?lang=zh|en`）、明暗主题切换（默认跟随系统，手动切换后自动记忆在浏览器本地）。
-
-### 「总览」首屏各部件说明
-1. **Antigravity 双 140px 同心大表盘**：左 Gemini，右 Claude；**外环 = 5h 滚动额度，内环 = 7d 周额度**。两个 5h 池独立倒计时，一个见底时可立刻切另一个错峰使用。
-2. **当下决策与 $19.99 回本能量卡**：自动给出最优编码/分诊模型（点击复制 ID）、`Agy Lens` 统计的 7 天等价 API 美元回本槽（`1×` 刻度线即回本线）与「唤醒 5h 池」按钮。
-3. **云端算力 Widget 宫格（自动 4 格 / 接入 Flow 后自动 5 格）**：Colab GPU、GCP 赠金（带无头同步按钮，非美元账单自动折算 USD）、云盘存储、AI Studio 每日倒计时环、Flow 积分。
-4. **底部单行状态 Dock**：
-   - **`Antigravity`**：本地原生 IDE / 语言服务器连接状态与版本号；
-   - **`Agy Lens`**：本地上下文与等价 API 账单统计插件，为回本能量槽提供数据；
-   - **`Agent Desktop`**：Vercel Labs 开源的 macOS 辅助功能树（AX Tree）桌面操控工具。*在 `launchd` 后台服务下因 macOS TCC 权限按宿主 App 隔离，常显示为空心灰点，不影响看盘；如需桌面自动化，运行 `agent-desktop permissions --guide` 授权即可；*
-   - **`推送通知`**（底层为 Apprise）：对应设置弹窗里的推送 URL（Telegram `tgram://...`、Bark `bark://...` 等），未配置时为空心灰点；
-   - 右侧显示版本号与一键「检查更新」（对比 GitHub `main` 分支）。
-
-### 算力池真实数据来源透明表（零虚标）
-
-| 算力池 | 真实数据源 | 说明 |
-|---|---|---|
-| Antigravity Gemini / Claude | 本地 Antigravity Language Server RPC | 实时读取 5h 与 7d 双周期余量与重置倒计时 |
-| 7d 回本能量槽（ROI） | 本地 `agy-lens` 调用账本 | 统计近 7 天真实调用折算的 API 等价美元 / $19.99 |
-| Colab GPU（200 CU） | `colab usage` CLI 实测 | 实时返回剩余 CU 与活跃实例数 |
-| GCP 赠金（$10/月） | Playwright 无头读取 GCP Billing Credits 表 | 真实解析生效笔数、余额、已扣与到期日，自动换算非美元币种 |
-| 云盘存储 | 本地挂载盘 / `shutil.disk_usage` | 读取本机可用空间与总容量 |
-| AI Studio 每日免费池 | 太平洋时间零点重置倒计时 | 每日免费额度无官方剩余量 API，故如实展示距重置倒计时 |
-| Flow 积分（可选） | `gflow` CLI 探针 | 未登录时收纳进「系统与项目 → 可激活」，连上后自动升至首屏第 5 卡 |
-| 用量热力图 / 健康线 / 双环分布 | 本地 `agy-powertools` 逐请求探针（可选） | 支持本轮周限额 / 今天 / 24h / 本周 / 近 30 天动态分桶与 Token / 请求 / 费用切换；未装插件时自动降级回 `agy-lens` |
-
-### 原生一键派单与三档危险级审批闭环（零第三方代理）
-在「任务审批」页（`http://127.0.0.1:7788/#approval`），驾驶舱直连本机运行中的 Antigravity 2.0 `ConversationService`（无需 T3 Code 或额外 API Key）：
-- **🟢 低危（自动派单）**：纯文档、教学 HTML、摘要等只输出到 `04_DELIVERY/` 的任务；开启顶部「低危自动派单」开关后，`INBOX.md` 进单可自动派发 `Flash` 执行。
-- **🟡 中危（默认半自动）**：普通代码修改停在 `READY`，人工选择 `Flash / Pro` 点「一键执行」，在隔离分支与 `worktree` 完工后自动冒进顶部「待审批工单」，审完 diff 点「批准合入」才进 `main`。
-- **🔴 高危（双闸门）**：删文件、改配置/凭据等高危任务入队即直接冒进顶部「待审批工单」，必须先点「批准并执行」才允许开工。
-- **产物直看与归档**：检测到 `04_DELIVERY/` 有交付 HTML/文档时，行内直接亮出「预览产物」按钮在浏览器一键打开；支持「归档」收纳与底部抽屉「取消归档」撤回，时间统一按 24 小时制北京时间展示。
-
----
-
-## 3. 从 0 到 1 安装、启动与日常运维
-
-### 3.1 安装（仅需 Python >= 3.11）
+### 手动安装
 
 ```bash
-git clone https://github.com/CXC0515/google-pro-dashboard.git
-cd google-pro-dashboard
-
-# 方式 A：极简安装（零外部依赖）
-./scripts/bootstrap.sh --minimal
-
-# 方式 B：推荐 Pro 完整组合（含 agy-lens 回本统计 + 5h 唤醒 + 推送能力）
+git clone https://github.com/CXC0515/google-pro-dashboard.git && cd google-pro-dashboard
 ./scripts/bootstrap.sh --with-wheels --with-skills
-
-# 方式 C：完整安装并注册 macOS / Linux 后台常驻服务
-./scripts/bootstrap.sh --all --start-service
+./bin/fleet service install && ./bin/fleet service restart
 ```
 
-### 3.2 打开与重启驾驶舱
-
-安装完成后，浏览器访问：**http://127.0.0.1:7788**
-
-```bash
-# 后台常驻服务重启（改完代码或更新后执行）
-pro service restart
-# 若未将 pro 加入全局 PATH，可直接用相对路径：
-# ./bin/fleet service restart
-
-# 查看后台服务状态
-pro service status
-
-# 未安装后台服务时，在终端前台直接运行
-pro daemon
-
-# 可选：一键编译并启动原生 macOS 顶部菜单栏常驻小组件（仅 ~94 KB）
-# 菜单栏缩写说明：`G` = Gemini 5h 滚动池剩余百分比，`C` = Claude 5h 滚动池剩余百分比
-./macos_menubar/build.sh --launch
-```
-
-### 3.3 常用命令行速查
-
-```bash
-pro status                          # 终端查看全部算力池与路由建议
-pro status --privacy                # 脱敏输出（隐藏邮箱与本机路径）
-pro wakeup                          # 主动唤醒 Antigravity 5h 窗口时钟
-pro sync-gcp-credits                # 无头抓取 GCP 账单生效赠金与到期日
-pro colab-run --gpu L4 script.py    # 丢给 Colab L4 运行并强制自动停机防空转
-pro switch-account --plan pro       # 切换 Google 账号前一键清空旧账号缓存
-pro doctor                          # 体检 Antigravity 与各外围工具状态
-```
+启动后浏览器访问 `http://127.0.0.1:7788`。
 
 ---
 
-## 4. 两条核心自动化线怎么接通？
+## 2. 快速上手（日常怎么看、怎么用）
 
-### 4.1 自动化线一：Google Drive 共享内存总线（让 AI Studio 网页版免费审全量代码）
+### 第一步：看盘（`总览` 与 `回本与调度`）
+- 打开 `http://127.0.0.1:7788` 默认停在 **总览** 页。
+- 左上两块同心圆盘分别对应 Antigravity 的 **Gemini** 与 **Claude**：**外环是 5 小时滚动池，内环是 7 天周池**。两者互不抢额度，哪边 5h 池快见底时切换到另一边错峰使用即可。
+- 右侧卡片展示当前推荐模型与 7 天等价 API 美元回本进度（基准线为 $19.99 月费）；下方卡片依次列出 Colab GPU、GCP 月度赠金、云盘存储和 AI Studio 重置倒计时。
+- 顶部菜单栏（macOS 可选）常驻显示 `G XX%  C XX%`，不用切回网页也能随时扫一眼 5h 余量。
 
-AI Studio 网页版拥有每日免费百万上下文额度，但无法直接读取本机磁盘。通过 Google Drive 软链接搭建「共享内存总线」，即可实现零复制粘贴联动：
+### 第二步：派单（`任务审批` 页）
+- 点顶部导航栏第 3 个页签 **任务审批**（`http://127.0.0.1:7788/#approval`），页面顶部即快捷派单栏：
+  1. 选 **目标项目**（例如 `test` 沙盒或已登记的本地仓库）；
+  2. 选 **执行器**（`自动路由`、`Antigravity 隔离改代码`、`Gemini 桌面 0-Token 调研`、`AI Studio 长文审计`、`Colab L4 GPU`）；
+  3. 选 **风险档位**（默认 `自动风控`，高敏感任务可直接选 `高 RED`）；
+  4. 输入一句话需求点 **派单**。
+- 任务完成后，行内会出现交付物按钮，支持浏览器直接预览（Markdown 与交互 HTML）或一键 **在 Finder 中显示**。
 
-1. **安装并登录 Google Drive for Desktop**（https://www.google.com/drive/download/ 或 `brew install --cask google-drive`）。
-   - **关键避坑**：首次引导弹出「选择要从计算机同步的文件夹（Documents / Desktop / Downloads）」时，**务必点击「跳过」**！绝不要把带 `.git` 或 `node_modules` 的整个代码目录塞进电脑备份，否则云盘同步会损坏 Git 索引。
-2. **在云盘建立 `AI-Projects` 总线目录**（挂载路径通常为 `~/Library/CloudStorage/GoogleDrive-<你的邮箱>/我的云端硬盘/AI-Projects`）：
-   - 总表 `_REGISTRY.md`：登记接入的项目，驾驶舱「系统与项目 → 项目矩阵」直接读取此表（第 4 列为摘要，可随时手动编辑）。
-   - 每个项目目录 `<项目名>/` 下保留 5 个标准槽位：
-     - `00_CODEBASE_SNAPSHOT.md`：干净源码单文件快照（供 AI Studio 网页版点一下即可全量审阅代码）
-     - `01_ARCHITECTURE.md`：项目架构与开发规范
-     - `02_HANDOFF.md`：当前进度交接
-     - `INBOX.md`：收件箱（按 `## [YYYY-MM-DD] 标题` 写入需求或 AI Studio 审阅意见，驾驶舱后台 `daemon.py` 会自动扫描分诊）
-     - `04_DELIVERY/`：大体积交付物、视频、PDF、数据集
-3. **在本地项目建 `.ai` 软链接并做 Git 本地忽略**：
-   ```bash
-   ln -s ~/Library/CloudStorage/GoogleDrive-<你的邮箱>/我的云端硬盘/AI-Projects/<项目名> /path/to/<项目名>/.ai
-   echo ".ai" >> /path/to/<项目名>/.git/info/exclude
-   ```
-   *使用 `.git/info/exclude` 仅在本机生效，不会污染公开仓库的 `.gitignore`，也不会泄露个人邮箱路径。*
-4. **挂本地 `post-commit` 钩子实现零手动更新**：
-   - 在项目 `.git/hooks/post-commit` 放入轻量 Python 钩子，每次 `git commit` 自动将 `git ls-files` 跟踪的干净源码打包刷新到 `.ai/00_CODEBASE_SNAPSHOT.md`，并把最新提交摘要和日期自动写回 `AI-Projects/_REGISTRY.md`。
-   - 需要审代码时，打开 https://aistudio.google.com 点 `+` → 从 Google 云端硬盘选 `00_CODEBASE_SNAPSHOT.md` 即可直接开审。
-5. **macOS 后台自动监听 `INBOX.md` 权限提示**：
-   - 守护进程每 8 秒监听 `AI-Projects/*/INBOX.md`。若在 macOS 上遇到后台日志出现 `Errno 11 Resource deadlock avoided`，说明 `launchd` 拉起的 `python3` 尚未获得 `~/Library/CloudStorage/` 读取权限：执行 `open -R "$(python3 -c 'import os,sys;print(os.path.realpath(sys.executable))')"` 将真实 `python3` 二进制拖入「系统设置 → 隐私与安全性 → 完全磁盘访问权限」并重启服务即可。
-
-### 4.2 自动化线二：GCP $10 赠金 × Vertex AI 软硬结合防超支护栏
-
-Google AI Pro 主订阅账号每月附赠 $10 Google Cloud 赠金（无需找外部兑换码）：
-1. **领取赠金**：登录 Pro 主账号，前往 **Google Developer Program**（https://developers.google.com/program ）或在 **AI Studio**（https://aistudio.google.com/ ）按引导一键领取并绑定到 Google Cloud 结算账号；在 https://console.cloud.google.com/billing/credits 核实生效赠金。
-2. **安装并授权 `gcloud`**：
-   ```bash
-   brew install --cask google-cloud-sdk
-   gcloud auth login && gcloud auth application-default login
-   ```
-3. **绑定项目并开启 Vertex AI 与护栏 API**：
-   ```bash
-   gcloud config set project <YOUR_PROJECT_ID>
-   gcloud billing projects link <YOUR_PROJECT_ID> --billing-account=<YOUR_BILLING_ACCOUNT_ID>
-   gcloud auth application-default set-quota-project <YOUR_PROJECT_ID>
-   gcloud services enable aiplatform.googleapis.com billingbudgets.googleapis.com cloudbilling.googleapis.com pubsub.googleapis.com cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com eventarc.googleapis.com cloudscheduler.googleapis.com serviceusage.googleapis.com --project=<YOUR_PROJECT_ID>
-   ```
-4. **搭建「软通知 + 99% 硬停 Vertex AI + 月初自动恢复」闭环**（不解绑结算账号，下月免手动重绑）：
-   - **创建 Pub/Sub 主题与毛消耗预算**（币种须与结算账号一致，美元填 `10USD`，日元填 `1500JPY`；**务必加 `--credit-types-treatment=exclude-all-credits`**，否则赠金抵扣后账单为 0 永远不会触发告警）：
-     ```bash
-     gcloud pubsub topics create vertex-budget-guard --project=<YOUR_PROJECT_ID>
-     gcloud billing budgets create \
-       --billing-account=<YOUR_BILLING_ACCOUNT_ID> \
-       --billing-project=<YOUR_PROJECT_ID> \
-       --display-name="Vertex AI Pro Monthly Guard" \
-       --budget-amount=10USD \
-       --calendar-period=month \
-       --filter-projects=projects/<YOUR_PROJECT_NUMBER> \
-       --credit-types-treatment=exclude-all-credits \
-       --threshold-rule=percent=0.50,basis=current-spend \
-       --threshold-rule=percent=0.80,basis=current-spend \
-       --threshold-rule=percent=0.95,basis=current-spend \
-       --threshold-rule=percent=0.99,basis=current-spend \
-       --notifications-rule-pubsub-topic=projects/<YOUR_PROJECT_ID>/topics/vertex-budget-guard
-     ```
-   - **99% 硬拉闸**：部署最小权限专用服务账号的 Gen2 Cloud Function 订阅 `vertex-budget-guard`，当 `costAmount >= 0.99 * budgetAmount` 时调用 Service Usage API 停用 `aiplatform.googleapis.com`（结算账号保持绑定不动）。
-   - **每月 1 号自动恢复**：创建 Cloud Scheduler 定时任务（`5 0 1 * *`，`Asia/Shanghai`），自动 POST `https://serviceusage.googleapis.com/v1/projects/<YOUR_PROJECT_ID>/services/aiplatform.googleapis.com:enable`。
-   - **月中应急手动恢复命令**（如触发 99% 拉闸后需要提前重新开启 Vertex AI）：
-     ```bash
-     gcloud services enable aiplatform.googleapis.com --project=<YOUR_PROJECT_ID>
-     ```
+### 第三步：不同执行器的使用前提（实操注意）
+- **使用 `Gemini 桌面 0-Token 调研` 时**：本机需已安装并登录 `/Applications/Gemini.app`。执行期间**不要最小化 `Gemini.app` 或将其隐藏到其他桌面**，建议单独留一个小窗口放在屏幕前台一角，方便脚本通过辅助功能树自动新开对话、填词并点击复制。
+- **使用 `Antigravity 隔离改代码` 时**：本机需保持 Antigravity 运行；若目标仓库已在工作区中打开，可减少跨区文件写入确认弹窗。
+- **使用 `AI Studio 长文审计` 或 `Colab L4 GPU` 时**：分别需先完成 GCP 赠金/ADC 配置或 Colab 登录；付费 API 触达 95% 赠金红线会自动拦截停机。
 
 ---
 
-## 5. 高频避坑速查表
+## 3. 整体结构
 
-| 常见坑 | 正确做法 |
-|---|---|
-| 试图靠家庭组共享翻倍额度 | Antigravity 编程池为全组共用，Colab 与 GCP 赠金仅主号独享；如需双份额度请使用两个独立 Pro 主号 + `pro switch-account` |
-| Google Drive 勾选同步本地代码仓 | 安装引导务必点「跳过」，只通过 `.ai` 软链接同步纯文本快照、架构、交接与 `INBOX.md` |
-| GCP 预算不加 `exclude-all-credits` | 默认预算扣完赠金才计费，永远不会在赠金用尽前报警；必须显式加 `--credit-types-treatment=exclude-all-credits` |
-| GCP 预算直接解绑结算账号 | 解绑会导致该项目下所有服务中断且下月需手动重绑；改为 99% 仅停用 `aiplatform.googleapis.com` + 月初 1 号定时恢复 |
-| `Agent Desktop` 在底栏显示灰点 | macOS TCC 权限按前台 App 隔离，后台 `launchd` 无法代查；在终端运行 `agent-desktop status` 核实即可 |
+Google AI Pro 订阅包含 4 个独立计费、互不抢额度的算力池：本地 Antigravity（Gemini 与 Claude 各自独立的 5h/7d 池）、Colab GPU（200 CU/月）、GCP 月度赠金（$10/月）以及 AI Studio 每日免费池。
 
----
+系统按「算力池 → 对应执行器 → 三档风控 → 统一交付」的闭环运转：
 
-## 6. 开发测试与同步上游
-
-```bash
-# 运行全部 28 项单元测试（含 Pro 模式零 Ultra 残留守卫与开源隐私卫生守卫）
-python3 -m unittest discover -s tests -v
-bash -n scripts/bootstrap.sh
-
-# 可选：同步上游仓库更新
-git remote add upstream https://github.com/IMYin/google-ultra-maximizer.git 2>/dev/null || true
-git fetch upstream
+```mermaid
+flowchart LR
+    IN["提交任务<br/>指定项目 / 执行器 / 风险档位"] --> Z{"风控分诊"}
+    Z -->|"低危 GREEN"| G["可开启低危自动派单"]
+    Z -->|"中危 YELLOW"| Y["停在 READY 等待手动触发"]
+    Z -->|"高危 RED"| R["顶部待审批工单拦截<br/>批准后再执行"]
+    G & Y & R --> W1["Antigravity<br/>隔离分支改代码"]
+    G & Y & R --> W2["Gemini 桌面版<br/>0-Token 确定性脚本"]
+    G & Y & R --> W3["AI Studio / Vertex<br/>优先消耗 $10 赠金"]
+    G & Y & R --> W4["Colab L4 GPU<br/>重计算与批量脚本"]
+    W1 & W2 & W3 & W4 --> OUT["交付中心<br/>在线预览 / Finder 定位 / Diff 合入"]
 ```
 
-[MIT License](./LICENSE)（保留原作者版权声明）
+| 任务场景 | 对应执行器 | 消耗的算力池 | 产出与交付 |
+|---|---|---|---|
+| 改代码、修 Bug、写测试、单文件 HTML | `Antigravity 隔离改代码` | Antigravity（Gemini / Claude） | 隔离 `worktree` 分支，审完 Diff 再合入 `main` |
+| 资料调研、主题总结、对比分析 | `Gemini 桌面 0-Token 调研` | 本机 `Gemini.app` | 自动新开对话、等待生成并复制为 Markdown |
+| 整库代码审计、超长文档分析 | `AI Studio 长文审计` | 每月 $10 GCP 赠金 | 11 款模型可选，受 95% 预算硬熔断保护 |
+| 跑模型、OCR、音视频处理、重脚本 | `Colab L4 GPU 脚本` | 每月 200 CU Colab 额度 | 远程执行并保存日志，结束后强制停机 |
+
+---
+
+## 4. 设计取舍与使用注意事项
+
+了解下面几处设计原因，日常使用和排障会更清晰：
+
+1. **调研采用本机 `Gemini.app` 确定性脚本，不让大模型直接操作浏览器**
+   实测让大模型通过多轮截图与点击探索 GUI，完成一次简单问答会执行 50 余步、消耗近百万 Token。通过确定性脚本 `scripts/gemini_desktop_ask.py` 驱动本机已登录的 `Gemini.app`（开新对话 → 填词 → 轮询完成 → 复制落盘），可将调度开销压低约 50 倍。
+2. **任务以本地 SQLite 为主存储，Google Drive `INBOX.md` 仅作镜像**
+   macOS 下后台进程直接写入 Google Drive 虚拟盘容易触发 `Errno 11` 文件锁冲突。将 `state/fleet.sqlite` 设为唯一真相源、云盘作为尽力同步的镜像，可避免建单失败或丢单。
+3. **代码修改强制隔离 `worktree`，高危任务实行双闸门审批**
+   纯文档与演示类任务（`低 GREEN`）可开启「低危自动派单」；代码修改默认停在 `中 YELLOW`，改动落在独立分支而非 `main`；标题命中删除、清理、重命名、正式发布等敏感词，或派单时手动指定为 `高 RED` 的任务，会直接进入顶部审批栏，人工批准后才会启动。
+4. **GCP 赠金区分「AI 可用」与「新手云赠金」，并设 95% 硬停机**
+   GCP 账号常同时存在仅限云资源的赠金与可用于 AI API 的赠金。系统通过无头探针分开核算，在 50%、80%、90% 分级提醒，触达 95% 直接熔断调用，避免在不解绑结算账号的情况下产生超额账单。
+5. **`Agent Desktop` 在状态栏显示灰点不代表安装异常**
+   macOS 辅助功能（TCC）权限按宿主进程隔离，`launchd` 后台服务通常无此权限，因此状态栏可能显示灰点。仅在需要运行 `Gemini.app` 桌面自动化时，按 `agent-desktop permissions --guide` 给对应运行宿主授权即可。
+6. **不同页签采用差异化刷新节奏**
+   页面通过 SSE 被动更新：「总览 / 回本与调度」每 3 分钟刷新一次配额，「任务审批」每 8 秒同步任务状态。若后台任务卡在 IDE 权限确认弹窗，系统会在 8 秒内标记待确认，并可通过 macOS 通知或飞书、Telegram 推送提醒。
+
+---
+
+## 5. 功能明细与数据来源
+
+所有监控读数均来自本机真实探针，不做估算虚标：
+
+| 监控项 | 数据来源 | 说明 |
+|---|---|---|
+| Antigravity Gemini / Claude | 本地 Language Server RPC | 读取 5h 与 7d 剩余比例及重置倒计时 |
+| 7 天回本倍数与热力图 | `agy-lens` / 可选 `agy-powertools` | 按真实请求折算等价 API 美元，对比 $19.99 月费 |
+| Colab GPU（200 CU） | `colab usage` CLI | 返回剩余 CU 与活跃实例数 |
+| GCP 赠金（$10/月） | Playwright 无头读取 Billing 表 | 区分 AI 可用与新手赠金，非美元币种自动折算 |
+| AI Studio 免费池 | 太平洋时间零点倒计时 | 官方无剩余量接口，仅展示距重置时间 |
+| 云盘存储与可选 Flow | `shutil.disk_usage` / `gflow` CLI | 未登录 Flow 时默认收纳在「系统与项目」页 |
+
+可选协同能力：
+- **Google Drive 共享记忆总线**：为项目挂载 `AI-Projects/<project>/`（含 `00_CODEBASE_SNAPSHOT.md`、`INBOX.md`、`04_DELIVERY/`），配合本地 `post-commit` 钩子自动更新代码快照，供 `Gemini.app` 与 AI Studio 复用上下文。配置步骤见 [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md)。
+- **5h 池状态唤醒**：白天检测到 5h 池处于闲置且建议唤醒时自动预热时钟（内置 4.5 小时冷却）。
+- **消息推送**：在设置弹窗填写 Apprise 兼容地址（如飞书 `feishu://...`、Telegram `tgram://...`、Bark `bark://...`），在任务卡住、完成或预算告警时主动通知。
+
+---
+
+## 6. 常用命令与进阶文档
+
+```bash
+pro service restart                  # 重启后台服务（未配 PATH 可用 ./bin/fleet）
+pro service status                   # 查看后台服务状态
+pro daemon                           # 前台运行驾驶舱
+pro status                           # 终端查看各池水位与路由建议
+pro wakeup                           # 手动唤醒 Antigravity 5h 滚动窗口
+pro sync-gcp-credits                 # 无头同步 GCP 生效赠金
+pro colab-run --gpu L4 script.py     # 提交脚本到 Colab L4，结束后自动停机
+pro doctor                           # 检查本地运行环境与外部 CLI
+./macos_menubar/build.sh --launch    # 编译并启动 macOS 顶部菜单栏组件
+```
+
+- [系统架构说明](./docs/ARCHITECTURE.md)
+- [从零搭建与外围工具配置手册](./docs/SETUP-FROM-SCRATCH.md)
+- [iOS 27 视觉设计方案](./docs/UI-REDESIGN-IOS27.md)
+
+> 基于 MIT 开源项目 [IMYin/google-ultra-maximizer](https://github.com/IMYin/google-ultra-maximizer) 改造，保留上游 MIT `LICENSE` 与 `PLAN_TIER=ultra` 向上兼容。
