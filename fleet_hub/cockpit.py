@@ -665,6 +665,9 @@ class CockpitServer:
                     title = str(form.get("title", "")).strip()
                     body_txt = str(form.get("body", "")).strip()
                     executor = str(form.get("executor", "antigravity")).strip().lower()
+                    req_zone = str(form.get("zone", "")).strip().upper()
+                    if req_zone not in ("GREEN", "YELLOW", "RED"):
+                        req_zone = ""
                     if not title:
                         ok_c, msg_c = False, "请先输入任务标题或需求"
                     elif executor in ("auto", "gemini_desktop", "vertex_audit", "colab_gpu") or proj == "local":
@@ -676,10 +679,11 @@ class CockpitServer:
                             project=proj or "local",
                             repo_path=local_repo,
                             worker_type=executor,
+                            zone=req_zone,
                             auto_start=False,
                         )
                         tk_w = res_w.get("task") or {}
-                        if res_w.get("ok") and turbo_on and str(tk_w.get("zone") or "") == "GREEN":
+                        if res_w.get("ok") and turbo_on and str(tk_w.get("zone") or "") == "GREEN" and str(tk_w.get("status") or "") == "READY":
                             ok_d, msg_d = cockpit.workshop.dispatch_task(str(tk_w.get("task_id") or ""))
                             ok_c, msg_c = ok_d, msg_d
                         else:
@@ -700,7 +704,7 @@ class CockpitServer:
                         # 1. Local SQLite is the authoritative source of truth (immune to cloud FileProvider locks)
                         runtime_sec = load_secrets()
                         triage = triage_task(cockpit.db, proj, entry_title, raw_md, "", runtime_sec)
-                        zone = str(triage.get("zone") or "YELLOW")
+                        zone = req_zone or str(triage.get("zone") or "YELLOW")
                         init_status = "BLOCKED_RED_ZONE" if zone == "RED" else "READY"
                         inbox_path = cockpit.ai_hub / proj / "INBOX.md"
                         task_rec = {

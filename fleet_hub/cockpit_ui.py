@@ -658,6 +658,12 @@ def render_cockpit_page(
         f'<option value="vertex_audit">{html.escape("AI Studio 长文审计（优先 $10 赠金）" if not is_en else "AI Studio Audit ($10 Credit)")}</option>'
         f'<option value="colab_gpu">{html.escape("Colab L4 GPU 脚本" if not is_en else "Colab L4 GPU")}</option>'
         f"</select>"
+        f'<select name="zone" class="dispatch-model-sel" aria-label="{html.escape("风险等级" if not is_en else "Risk Zone")}">'
+        f'<option value="">{html.escape("自动风控" if not is_en else "Auto Risk")}</option>'
+        f'<option value="GREEN">{html.escape("低 GREEN" if not is_en else "Low GREEN")}</option>'
+        f'<option value="YELLOW">{html.escape("中 YELLOW" if not is_en else "Med YELLOW")}</option>'
+        f'<option value="RED">{html.escape("高 RED（需审批）" if not is_en else "High RED (Approval)")}</option>'
+        f"</select>"
         f'<input type="text" name="title" class="quick-create-input" required placeholder="{html.escape("输入一句话需求直接后台派单（自动选池、改代码自动隔离、免手动复制粘贴）" if not is_en else "Describe a task to dispatch directly to the 4-worker local queue...")}" />'
         f'{_lg_blue_btn(html.escape("派单" if not is_en else "Queue Task"), sm=True)}'
         f"</form></section>"
@@ -941,6 +947,18 @@ def render_cockpit_page(
         <span>{html.escape(t['nav_system'])}</span>
       </button>
     </div>
+    <script>
+    (function() {{
+      var h = (window.location.hash || '').replace('#', '');
+      var v = (h === 'roi' || h === 'approval' || h === 'system') ? h : 'overview';
+      if (v !== 'overview') {{
+        var ov = document.getElementById('tab-overview');
+        var tg = document.getElementById('tab-' + v);
+        if (ov) {{ ov.setAttribute('aria-selected', 'false'); ov.setAttribute('aria-pressed', 'false'); }}
+        if (tg) {{ tg.setAttribute('aria-selected', 'true'); tg.setAttribute('aria-pressed', 'true'); }}
+      }}
+    }})();
+    </script>
 
     <div class="toolbar">
       <form method="POST" action="/api/refresh-telemetry" data-async="1" style="margin:0;display:inline-flex;">

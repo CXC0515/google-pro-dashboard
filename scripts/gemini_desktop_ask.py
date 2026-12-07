@@ -223,13 +223,12 @@ def ask_gemini_desktop(
     else:
         return {"ok": False, "error": f"Timed out after {timeout_sec:.0f}s waiting for {app}.app"}
 
-    # Phase 3: retry locating Copy button (handles long-response toolbar mount delay & scroll)
+    # Phase 3: retry locating Copy button (handles long-response toolbar mount delay)
     copy_refs: list[str] = []
     for attempt in range(8):
         time.sleep(1.2 if attempt == 0 else 1.5)
         if attempt == 2:
             subprocess.run(["open", "-a", app], capture_output=True, timeout=6.0, check=False)
-            _run_ad(["press", "End"], timeout=4.0)
         copy_refs = _find_button_refs(app, _COPY_LABELS)
         if not copy_refs:
             ok_s2, snap2, _ = _run_ad(["snapshot", "--app", app, "-i", "--compact"], timeout=10.0)
@@ -247,15 +246,20 @@ def ask_gemini_desktop(
     err_cp = ""
     for cp_try in range(4):
         target_ref = copy_refs[-1]
-        _run_ad(["scroll-to", target_ref], timeout=5.0)
-        time.sleep(0.25)
+        # Try direct AX click first so we never scroll the left sidebar by mistake
         ok_cp, _, err_cp = _run_ad(["click", target_ref], timeout=6.0)
         if ok_cp:
             break
         if any(k in err_cp.lower() for k in ("offscreen", "not actionable", "visible")):
             subprocess.run(["open", "-a", app], capture_output=True, timeout=6.0, check=False)
+            # Focus the main right-hand prompt field before scrolling so the left nav sidebar is never scrolled
+            ok_s3, snap3, _ = _run_ad(["snapshot", "--app", app, "-i", "--compact"], timeout=8.0)
+            if ok_s3:
+                main_input = _find_input_ref(snap3)
+                if main_input:
+                    _run_ad(["focus", main_input], timeout=4.0)
             _run_ad(["scroll-to", target_ref], timeout=5.0)
-            time.sleep(0.6)
+            time.sleep(0.5)
             refreshed = _find_button_refs(app, _COPY_LABELS)
             if refreshed:
                 copy_refs = refreshed

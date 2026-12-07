@@ -30,7 +30,7 @@ DEFAULT_COLAB_KEYWORDS = ("whisper", "ocr", "sdxl", "cuda", "colab", "gpu", "批
 DEFAULT_FLOW_KEYWORDS = ("veo", "genie", "gflow", "imagen", "宣传片", "海报")
 DEFAULT_GREEN_ZONE_PROJECTS = ("test", "sandbox", "playground", "study", "notes")
 DEFAULT_GREEN_ZONE_KEYWORDS = ("总结", "讲解", "教程", "笔记", "科普", "翻译", "html", "例题", "练习", "summary", "tutorial", "guide", "notes")
-_NON_GREEN_CODE_KEYWORDS = ("重构", "refactor", "delete", "删除", "migrate", "迁移", "deploy", "部署")
+_NON_GREEN_CODE_KEYWORDS = ("重构", "refactor", "delete", "删除", "清理", "cleanup", "重命名", "批量", "migrate", "迁移", "deploy", "部署")
 
 
 def load_custom_rules(rules_path: str = "") -> dict[str, tuple[str, ...]]:
@@ -111,10 +111,10 @@ def rule_based_triage(
     red_hits = detect_red_zone_warnings(raw_markdown, rules_path=rules_path)
     if red_hits:
         zone = "RED"
-    elif project.strip().lower() in DEFAULT_GREEN_ZONE_PROJECTS or (
-        any(k in lowered for k in DEFAULT_GREEN_ZONE_KEYWORDS)
-        and not any(k in lowered for k in _NON_GREEN_CODE_KEYWORDS)
-    ):
+    elif (
+        project.strip().lower() in DEFAULT_GREEN_ZONE_PROJECTS
+        or any(k in lowered for k in DEFAULT_GREEN_ZONE_KEYWORDS)
+    ) and not any(k in lowered for k in _NON_GREEN_CODE_KEYWORDS):
         zone = "GREEN"
     else:
         zone = "YELLOW"

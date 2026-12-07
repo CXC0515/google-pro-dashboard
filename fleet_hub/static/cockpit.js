@@ -1261,7 +1261,8 @@ async function runSelfUpdate() {
 (() => {
   if (typeof EventSource === 'undefined') return;
   let lastReloadAt = Date.now();
-  const MIN_INTERVAL_MS = 45000;
+  const MIN_POOL_INTERVAL_MS = 180000;
+  const MIN_TASK_INTERVAL_MS = 8000;
   function canAutoReload(minMs) {
     if (document.hidden) return false;
     if (Date.now() - lastReloadAt < minMs) return false;
@@ -1273,15 +1274,16 @@ async function runSelfUpdate() {
   }
   try {
     const es = new EventSource('/v1/stream');
-    const doReload = (minMs) => {
+    const doReload = (minMs, viewsOnly) => {
+      if (viewsOnly && !viewsOnly.includes(getActiveViewFromHash())) return;
       if (!canAutoReload(minMs)) return;
       lastReloadAt = Date.now();
       sessionStorage.setItem('cockpit_scroll_y', String(window.scrollY || 0));
       window.location.reload();
     };
-    es.addEventListener('pool_updated', () => doReload(MIN_INTERVAL_MS));
-    es.addEventListener('state_updated', () => doReload(MIN_INTERVAL_MS));
-    es.addEventListener('tasks_updated', () => doReload(2000));
+    es.addEventListener('pool_updated', () => doReload(MIN_POOL_INTERVAL_MS, ['overview', 'roi']));
+    es.addEventListener('state_updated', () => doReload(MIN_POOL_INTERVAL_MS, ['overview', 'roi']));
+    es.addEventListener('tasks_updated', () => doReload(MIN_TASK_INTERVAL_MS, ['approval']));
   } catch {}
   const savedY = Number(sessionStorage.getItem('cockpit_scroll_y') || '0');
   if (savedY > 0) {

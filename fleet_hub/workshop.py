@@ -162,6 +162,7 @@ class LocalWorkshop:
         repo_path: str = "",
         worker_type: str = "auto",
         model: str = "auto",
+        zone: str = "",
         auto_start: bool = True,
     ) -> dict[str, Any]:
         clean_title = title.strip()[:120] or prompt.strip().splitlines()[0][:80]
@@ -184,6 +185,12 @@ class LocalWorkshop:
             "vertex_audit": "paid_gemini_api",
             "colab_gpu": "colab_cu",
         }
+        req_zone = zone.strip().upper()
+        if req_zone in ("GREEN", "YELLOW", "RED"):
+            resolved_zone = req_zone
+        else:
+            resolved_zone = "GREEN" if wt in ("gemini_desktop", "vertex_audit") else "YELLOW"
+        init_status = "BLOCKED_RED_ZONE" if resolved_zone == "RED" else "READY"
         record = {
             "task_id": task_id,
             "project": clean_proj,
@@ -193,20 +200,20 @@ class LocalWorkshop:
             "content_sha256": sha,
             "raw_markdown": clean_prompt,
             "pool": pool_map.get(wt, "agy_core"),
-            "zone": "GREEN" if wt in ("gemini_desktop", "vertex_audit") else "YELLOW",
-            "status": "READY",
+            "zone": resolved_zone,
+            "status": init_status,
             "worker_type": wt,
             "cost_summary": f"queued:{wt}",
         }
         self.db.upsert_task(record)
-        self.db.add_event(task_id, "ENQUEUED", f"worker={wt} project={clean_proj}")
-        self._notify_bus("tasks_updated", {"task_id": task_id, "status": "READY"})
+        self.db.add_event(task_id, "ENQUEUED", f"worker={wt} project={clean_proj} zone={resolved_zone}")
+        self._notify_bus("tasks_updated", {"task_id": task_id, "status": init_status})
 
-        if auto_start:
+        if auto_start and init_status == "READY":
             ok, msg = self.dispatch_task(task_id, model=model)
             task = self.db.get_task(task_id) or record
             return {"ok": ok, "message": msg, "task": task}
-        return {"ok": True, "message": f"已入队 ({wt})", "task": self.db.get_task(task_id) or record}
+        return {"ok": True, "message": f"已入队 ({wt}, {resolved_zone})", "task": self.db.get_task(task_id) or record}
 
     def dispatch_task(self, task_id: str, model: str = "auto") -> tuple[bool, str]:
         task = self.db.get_task(task_id)
