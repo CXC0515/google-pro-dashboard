@@ -4,7 +4,7 @@
 
 [English README](./README.md) | [系统架构](./docs/ARCHITECTURE.md) | [从零搭建手册](./docs/SETUP-FROM-SCRATCH.md) | [视觉设计方案](./docs/UI-REDESIGN-IOS27.md)
 
-![Google AI Pro Dashboard 实机界面](./docs/assets/cockpit-pro-ios27.png)
+![总览页：Gemini 与 Claude 双环水位、7 天回本进度与各算力池卡片](./docs/assets/cockpit-overview-v4.png)
 
 ---
 
@@ -46,10 +46,14 @@ git clone https://github.com/CXC0515/google-pro-dashboard.git && cd google-pro-d
 ## 2. 快速上手（日常怎么看、怎么用）
 
 ### 第一步：看盘（`总览` 与 `回本与调度`）
-- 打开 `http://127.0.0.1:7788` 默认停在 **总览** 页。
+- 打开 `http://127.0.0.1:7788` 默认停在 **总览** 页（见顶部截图）。
 - 左上两块同心圆盘分别对应 Antigravity 的 **Gemini** 与 **Claude**：**外环是 5 小时滚动池，内环是 7 天周池**。两者互不抢额度，哪边 5h 池快见底时切换到另一边错峰使用即可。
 - 右侧卡片展示当前推荐模型与 7 天等价 API 美元回本进度（基准线为 $19.99 月费）；下方卡片依次列出 Colab GPU、GCP 月度赠金、云盘存储和 AI Studio 重置倒计时。
-- 顶部菜单栏（macOS 可选）常驻显示 `G XX%  C XX%`，不用切回网页也能随时扫一眼 5h 余量。
+- 切到第 2 个页签 **回本与调度**，可查看逐日用量热力图、模型健康时间线和分布占比，同时提供一键唤醒 5h 池、同步 GCP 赠金等快捷动作：
+
+![回本与调度页：用量热力图、模型健康线与分布统计](./docs/assets/cockpit-roi-v4.png)
+
+- 顶部菜单栏（macOS 可选）常驻显示 `G XX%  C XX%`，不用切回网页也能随时查看 5h 余量。
 
 ### 第二步：派单（`任务审批` 页）
 - 点顶部导航栏第 3 个页签 **任务审批**（`http://127.0.0.1:7788/#approval`），页面顶部即快捷派单栏：
@@ -58,6 +62,8 @@ git clone https://github.com/CXC0515/google-pro-dashboard.git && cd google-pro-d
   3. 选 **风险档位**（默认 `自动风控`，高敏感任务可直接选 `高 RED`）；
   4. 输入一句话需求点 **派单**。
 - 任务完成后，行内会出现交付物按钮，支持浏览器直接预览（Markdown 与交互 HTML）或一键 **在 Finder 中显示**。
+
+![任务审批页：快捷派单栏（项目、四路执行器、风险档位）与任务交付队列](./docs/assets/cockpit-approval-v4.png)
 
 ### 第三步：不同执行器的使用前提（实操注意）
 - **使用 `Gemini 桌面 0-Token 调研` 时**：本机需已安装并登录 `/Applications/Gemini.app`。执行期间**不要最小化 `Gemini.app` 或将其隐藏到其他桌面**，建议单独留一个小窗口放在屏幕前台一角，方便脚本通过辅助功能树自动新开对话、填词并点击复制。
@@ -105,7 +111,10 @@ flowchart LR
 3. **代码修改强制隔离 `worktree`，高危任务实行双闸门审批**
    纯文档与演示类任务（`低 GREEN`）可开启「低危自动派单」；代码修改默认停在 `中 YELLOW`，改动落在独立分支而非 `main`；标题命中删除、清理、重命名、正式发布等敏感词，或派单时手动指定为 `高 RED` 的任务，会直接进入顶部审批栏，人工批准后才会启动。
 4. **GCP 赠金区分「AI 可用」与「新手云赠金」，并设 95% 硬停机**
-   GCP 账号常同时存在仅限云资源的赠金与可用于 AI API 的赠金。系统通过无头探针分开核算，在 50%、80%、90% 分级提醒，触达 95% 直接熔断调用，避免在不解绑结算账号的情况下产生超额账单。
+   GCP 账号常同时存在仅限云资源的赠金与可用于 AI API 的赠金。系统通过无头探针分开核算，在 50%、80%、90% 分级提醒，触达 95% 直接熔断调用，避免在不解绑结算账号的情况下产生超额账单。预算上限、模型选型和推送 Webhook 均在右上角 **设置弹窗** 集中配置：
+
+![设置弹窗：预算上限校准、AI Studio / Vertex 模型选择与 Apprise 推送配置](./docs/assets/cockpit-settings-v4.png)
+
 5. **`Agent Desktop` 在状态栏显示灰点不代表安装异常**
    macOS 辅助功能（TCC）权限按宿主进程隔离，`launchd` 后台服务通常无此权限，因此状态栏可能显示灰点。仅在需要运行 `Gemini.app` 桌面自动化时，按 `agent-desktop permissions --guide` 给对应运行宿主授权即可。
 6. **不同页签采用差异化刷新节奏**
@@ -114,6 +123,10 @@ flowchart LR
 ---
 
 ## 5. 功能明细与数据来源
+
+切到第 4 个页签 **系统与项目**，可核对未激活算力池、GCP 赠金明细与 `AI-Projects` 注册项目列表：
+
+![系统与项目页：GCP 赠金明细、算力调度建议与 AI-Projects 项目矩阵](./docs/assets/cockpit-system-v4.png)
 
 所有监控读数均来自本机真实探针，不做估算虚标：
 

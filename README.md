@@ -4,7 +4,7 @@ A local compute monitor and 4-worker dispatch cockpit for **Google AI Pro ($19.9
 
 [中文指南](./README.zh-CN.md) | [Architecture](./docs/ARCHITECTURE.md) | [Setup Guide](./docs/SETUP-FROM-SCRATCH.md) | [UI Spec](./docs/UI-REDESIGN-IOS27.md)
 
-![Google AI Pro Dashboard Live Screenshot](./docs/assets/cockpit-pro-ios27.png)
+![Overview: Gemini & Claude concentric gauges, 7d ROI progress, and compute pool cards](./docs/assets/cockpit-overview-v4.png)
 
 ---
 
@@ -45,13 +45,17 @@ Open `http://127.0.0.1:7788` in a browser.
 
 ## 2. Quick Start (Daily Usage)
 
-### Reading the Dashboard (`Overview` & `ROI & Dispatch`)
-- `http://127.0.0.1:7788` opens on **Overview**.
+### Step 1: Reading the Dashboard (`Overview` & `ROI & Dispatch`)
+- `http://127.0.0.1:7788` opens on **Overview** (shown above).
 - The two concentric gauges track Antigravity's **Gemini** and **Claude** pools independently: **outer ring = 5h rolling window, inner ring = 7d weekly pool**. When one 5h pool runs low, switch to the other.
 - The adjacent card shows the recommended coding/triage model and 7-day API-equivalent USD value against the $19.99 plan cost. Lower tiles track Colab GPU, GCP monthly credits, Drive storage, and the AI Studio reset timer.
+- Switch to the second tab, **ROI & Dispatch**, for daily usage heatmaps, model health timelines, distribution donuts, and one-click actions (5h wakeup, GCP credit sync):
+
+![ROI & Dispatch: usage heatmap, model health timeline, and distribution charts](./docs/assets/cockpit-roi-v4.png)
+
 - On macOS, the optional Menu Bar widget displays `G XX%  C XX%` live without keeping the browser tab open.
 
-### Dispatching Tasks (`Approvals` Tab)
+### Step 2: Dispatching Tasks (`Approvals` Tab)
 - Open the third tab, **Approvals** (`http://127.0.0.1:7788/#approval`). The top bar queues tasks in one row:
   1. Select the **Project** (for example `test` or a registered local repo);
   2. Select the **Executor** (`Auto Route`, `Antigravity Isolated Code`, `Gemini Desktop Research`, `AI Studio Audit`, `Colab L4 GPU`);
@@ -59,8 +63,10 @@ Open `http://127.0.0.1:7788` in a browser.
   4. Enter the task description and submit.
 - Completed rows expose direct delivery links for in-browser preview (styled Markdown and interactive HTML) and **Reveal in Finder**.
 
-### Practical Runtime Prerequisites
-- **`Gemini Desktop Research`**: Requires `/Applications/Gemini.app` installed and signed in on macOS. While a task runs, **do not minimize `Gemini.app` or hide it on another Space** — keep a small visible window on screen so the Accessibility driver can open a new chat, submit the prompt, and click Copy reliably.
+![Approvals: quick-dispatch bar (project, 4 executors, risk tier) and delivery queue](./docs/assets/cockpit-approval-v4.png)
+
+### Step 3: Practical Runtime Prerequisites
+- **`Gemini Desktop Research`**: Requires `/Applications/Gemini.app` installed and signed in on macOS. While a task runs, **do not minimize `Gemini.app` or hide it on another Space** — keep a small visible window in a corner on screen so the Accessibility driver can open a new chat, submit the prompt, and click Copy reliably.
 - **`Antigravity Isolated Code`**: Requires local Antigravity running; having the target repo open in a workspace avoids cross-workspace permission prompts.
 - **`AI Studio Audit` / `Colab L4 GPU`**: Requires GCP credit/ADC setup or Colab sign-in respectively; Paid API calls hard-stop at 95% of monthly credits.
 
@@ -101,7 +107,10 @@ flowchart LR
 3. **Isolated `worktree` branches and 3-tier risk governance**
    Read-only docs and demos (`GREEN`) can run under Low-Risk Auto-Dispatch. Code changes (`YELLOW`) execute in isolated branches without touching `main`. Tasks matching destructive keywords (delete, cleanup, rename, production deploy) or explicitly marked `RED` require approval before starting.
 4. **Separate AI-eligible vs. welcome GCP credits with a 95% hard stop**
-   GCP accounts often mix infrastructure-only credits with AI-eligible credits. The headless probe separates them, alerts at 50/80/90%, and hard-stops Paid API calls at 95% without unlinking billing.
+   GCP accounts often mix infrastructure-only credits with AI-eligible credits. The headless probe separates them, alerts at 50/80/90%, and hard-stops Paid API calls at 95% without unlinking billing. Budget caps, model selectors, and Apprise webhook URLs live in the **Settings** modal:
+
+![Settings modal: budget caps, AI Studio / Vertex model selectors, and Apprise webhook configuration](./docs/assets/cockpit-settings-v4.png)
+
 5. **Hollow `Agent Desktop` dot in the status dock is normal under `launchd`**
    macOS TCC Accessibility permissions are scoped per host process, so the background daemon may report unavailable while terminal runs work. Grant permissions via `agent-desktop permissions --guide` only when using `Gemini.app` automation.
 6. **Tab-aware SSE refresh cadence**
@@ -110,6 +119,10 @@ flowchart LR
 ---
 
 ## 5. Telemetry Sources & Optional Pipelines
+
+The fourth tab, **System & Projects**, lists optional pools, GCP credit breakdown, and registered `AI-Projects` repositories:
+
+![System & Projects: GCP credit breakdown, advisor recommendations, and AI-Projects matrix](./docs/assets/cockpit-system-v4.png)
 
 | Metric | Source | Notes |
 |---|---|---|
