@@ -1,6 +1,35 @@
 import Cocoa
 import Foundation
 
+private final class CapsuleProgressView: NSView {
+    private let fraction: CGFloat
+    private let fillColor: NSColor
+
+    init(frame: NSRect, pct: Double, color: NSColor) {
+        self.fraction = CGFloat(min(max(pct, 0.0), 100.0) / 100.0)
+        self.fillColor = color
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        let r = bounds.height / 2.0
+        let trackPath = NSBezierPath(roundedRect: bounds, xRadius: r, yRadius: r)
+        NSColor.labelColor.withAlphaComponent(0.12).setFill()
+        trackPath.fill()
+
+        if fraction > 0.005 {
+            let w = max(bounds.height, bounds.width * fraction)
+            let fillRect = NSRect(x: 0, y: 0, width: min(w, bounds.width), height: bounds.height)
+            let fillPath = NSBezierPath(roundedRect: fillRect, xRadius: r, yRadius: r)
+            fillColor.setFill()
+            fillPath.fill()
+        }
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var timer: Timer?
@@ -92,6 +121,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return item
     }
 
+    private func progressRow(
+        label: String,
+        value: String,
+        pct: Double?,
+        color: NSColor
+    ) -> NSMenuItem {
+        let item = NSMenuItem()
+        let width: CGFloat = 310
+        let height: CGFloat = 38
+        let padX: CGFloat = 14
+        let innerW = width - padX * 2
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+
+        let titleLbl = NSTextField(labelWithString: label)
+        titleLbl.font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
+        titleLbl.textColor = NSColor.labelColor
+        titleLbl.frame = NSRect(x: padX, y: 17, width: 110, height: 16)
+        container.addSubview(titleLbl)
+
+        let valLbl = NSTextField(labelWithString: value)
+        valLbl.font = NSFont.monospacedDigitSystemFont(ofSize: 12.0, weight: .semibold)
+        valLbl.textColor = NSColor.secondaryLabelColor
+        valLbl.alignment = .right
+        valLbl.lineBreakMode = .byTruncatingTail
+        valLbl.frame = NSRect(x: padX + 90, y: 17, width: innerW - 90, height: 16)
+        container.addSubview(valLbl)
+
+        let bar = CapsuleProgressView(
+            frame: NSRect(x: padX, y: 6, width: innerW, height: 6),
+            pct: pct ?? 0.0,
+            color: color
+        )
+        container.addSubview(bar)
+
+        item.view = container
+        return item
+    }
+
     @objc private func refreshState() {
         guard let url = URL(string: "\(baseURL)/api/state") else { return }
         var req = URLRequest(url: url, timeoutInterval: 20.0)
@@ -159,22 +226,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for p in pools {
                 let pid = p["pool"] as? String ?? ""
                 let pct = p["pct_5h"] as? Double ?? p["pct"] as? Double
-                let primary = (p["primary"] as? String ?? "").replacingOccurrences(of: " · ", with: " / ")
+                let primary = (p["primary"] as? String ?? "").replacingOccurrences(of: " · ", with: "  ")
                 switch pid {
                 case "agy_gemini_weekly":
-                    menu.addItem(infoRow(dot: dotColor(forPct: pct), label: "Gemini:", value: primary))
+                    menu.addItem(progressRow(label: "Gemini", value: primary, pct: pct, color: dotColor(forPct: pct)))
                 case "agy_claude_5h":
-                    menu.addItem(infoRow(dot: dotColor(forPct: pct), label: "Claude:", value: primary))
+                    menu.addItem(progressRow(label: "Claude", value: primary, pct: pct, color: dotColor(forPct: pct)))
                 case "colab_cu":
-                    menu.addItem(infoRow(dot: dotColor(forPct: pct), label: "Colab GPU:", value: primary))
+                    menu.addItem(progressRow(label: "Colab GPU", value: primary, pct: pct, color: dotColor(forPct: pct)))
                 case "paid_gemini_api":
                     if let meta = p["meta"] as? [String: Any], let rem = meta["remaining_usd"] as? Double {
-                        menu.addItem(infoRow(dot: NSColor.systemBlue, label: "GCP 赠金:", value: String(format: "$%.2f", rem)))
+                        let bud = (meta["budget_usd"] as? Double) ?? (meta["monthly_usd"] as? Double) ?? 10.0
+                        let gcpPct = pct ?? (bud > 0 ? min(100.0, max(0.0, rem / bud * 100.0)) : 0.0)
+                        menu.addItem(progressRow(label: "GCP 赠金", value: String(format: "$%.2f  %.0f%%", rem, gcpPct), pct: gcpPct, color: NSColor.systemBlue))
                     } else {
-                        menu.addItem(infoRow(dot: NSColor.systemBlue, label: "GCP 赠金:", value: primary))
+                        menu.addItem(progressRow(label: "GCP 赠金", value: primary, pct: pct, color: NSColor.systemBlue))
                     }
                 case "flow_credits":
-                    menu.addItem(infoRow(dot: NSColor.systemOrange, label: "Flow:", value: primary))
+                    menu.addItem(progressRow(label: "Flow", value: primary, pct: pct, color: NSColor.systemOrange))
                 default:
                     continue
                 }
@@ -184,7 +253,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 menu.addItem(NSMenuItem.separator())
                 if let d7 = lens["d7_usd"] as? Double, d7 > 0 {
                     let roi = d7 / 19.99
-                    menu.addItem(infoRow(dot: NSColor.systemGreen, label: "7d 回本:", value: String(format: "$%.1f (%.2f×)", d7, roi)))
+                    menu.addItem(progressRow(
+                        label: "7d 回本",
+                        value: String(format: "$%.1f (%.2f×)", d7, roi),
+                        pct: min(100.0, roi * 100.0),
+                        color: roi >= 1.0 ? NSColor.systemGreen : NSColor.systemBlue
+                    ))
                 }
                 if let tok = lens["all_tokens"] as? Double, tok > 0 {
                     let hit = lens["cache_hit_pct"] as? Double ?? 0
